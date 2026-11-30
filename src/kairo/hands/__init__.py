@@ -107,7 +107,10 @@ def build_providers(
 
     ``search`` replaces the ``web.search`` backend (default: the platform
     ``web_search`` tool on Windows, ``sim.search`` on the simulator).
-    ``state_dir`` is where undo backups are kept.
+    ``state_dir`` is where undo backups are kept. ``app_index`` is reused
+    when it is a :class:`~kairo.hands.appindex.CachedAppIndex` (it needs
+    ``lookup`` for ambiguity reporting); on the simulator only together with
+    an explicit ``sim``.
     """
     from kairo.hands.providers import all_providers
     from kairo.hands.providers.base import HandsContext
@@ -121,7 +124,13 @@ def build_providers(
 
         desktop = sim or FakeDesktop()
         backend = fake_backend(desktop)
-        index = app_index or build_app_index(platform="fake", sim=desktop)
+        # The simulator's own index always matches its installed apps; an
+        # injected index is only used when it is bound to this ``sim``.
+        index = (
+            app_index
+            if sim is not None and hasattr(app_index, "lookup")
+            else build_app_index(platform="fake", sim=desktop)
+        )
         ctx = HandsContext(
             backend=backend,
             apps=index,
@@ -141,7 +150,9 @@ def build_providers(
         backend = windows_backend()
         ctx = HandsContext(
             backend=backend,
-            apps=app_index or build_app_index(platform="windows"),
+            apps=app_index
+            if hasattr(app_index, "lookup")
+            else build_app_index(platform="windows"),
             search=search or platform_web_search,
             state_dir=state_dir or _state_dir(),
         )

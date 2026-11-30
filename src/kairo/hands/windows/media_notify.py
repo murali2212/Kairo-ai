@@ -38,7 +38,8 @@ _WINRT_METHODS = {
 
 
 def toast_xml(title: str, body: str) -> str:
-    """ToastGeneric XML with both texts escaped."""
+    """ToastGeneric XML with both texts escaped (line breaks normalized)."""
+    title, body = (t.replace("\r\n", "\n").replace("\r", "\n") for t in (title, body))
     texts = f"<text>{escape(title)}</text>"
     if body:
         texts += f"<text>{escape(body)}</text>"
