@@ -64,7 +64,8 @@ def test_ambiguous_abbreviation_ends_sentence_before_capital() -> None:
 
 
 def test_numbered_and_bulleted_lists() -> None:
-    text = "Here are the steps to follow:\n1. Open Chrome\n2. Click **Save**\n- Then rest\n"
+    text = "Here are the steps to follow:\n1. Open Chrome\n2. Click **Save**\n"
+    text += "- Then rest\n"
     assert chunk_text(text) == [
         "Here are the steps to follow:",
         "Open Chrome",

@@ -42,6 +42,9 @@ class EchoCanceller(Protocol):
 
     def reset(self) -> None: ...
 
+    def clear_far(self) -> None:
+        """Forget queued far-end audio that will never play (after a flush)."""
+
 
 class _FarQueue:
     """16 kHz far-end FIFO consumed in lock-step with capture."""
@@ -75,6 +78,9 @@ class NullEchoCanceller:
         return frame
 
     def reset(self) -> None:
+        return None
+
+    def clear_far(self) -> None:
         return None
 
 
@@ -139,6 +145,9 @@ class ReferenceGate:
         self.suppressed = False
         return frame
 
+    def clear_far(self) -> None:
+        self._far.clear()
+
     def reset(self) -> None:
         self._far.clear()
         self._hist.clear()
@@ -199,6 +208,9 @@ class WebRTCEchoCanceller:
         if tail:
             out[-tail:] = near[-tail:]
         return AudioFrame(out, frame.sample_rate, frame.t_ms)
+
+    def clear_far(self) -> None:
+        self._far.clear()
 
     def reset(self) -> None:
         self._far.clear()
