@@ -1,0 +1,30 @@
+# Orb Popup settings
+# After changing these, right-click the orb icon near the clock, choose Exit, then start OrbPopup.exe again.
+
+# Orb width, and the space between the orb and the taskbar, in pixels (at 100% display scaling)
+size = 120
+gap = 10
+
+# Seconds of quiet before the orb hides
+hide_after = 8
+
+# Wake phrases, separated by commas. Use the name of your assistant, for example: hey nova, hello nova
+# Longer phrases work better than short ones. Set voice_wakeup to off to use only the shortcut.
+voice_wakeup = on
+wake_phrases = hey kairo, hello kairo, okay kairo
+
+# How sure Windows must be that it heard a wake phrase (0.1 to 0.99).
+# Lower it if your phrase is missed. Raise it if the orb appears by mistake.
+wake_confidence = 0.3
+
+# How easily your voice moves the orb (0.2 to 5), and how strongly it shakes (0 to 1.2)
+sensitivity = 1
+motion = 1
+
+# Kairo link: after the wake phrase, what you say is sent to Kairo and its reply is spoken.
+# "hey kairo, open spotify" sends at once; "hey kairo" alone waits command_wait seconds for the command.
+# Double-click the orb to open the Kairo dashboard. Kairo passes its address and token when it starts the orb.
+kairo_link = on
+kairo_url = http://127.0.0.1:47821
+speak_replies = on
+command_wait = 6

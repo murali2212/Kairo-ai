@@ -25,7 +25,14 @@ from typing import Any, Callable, Mapping, Sequence
 from kairo.assistant.brain import BrainConfig, TurnManager
 from kairo.assistant.bus import EventBus
 from kairo.assistant.confirm import ConfirmationBroker
-from kairo.assistant.contracts import Origin, ToolProvider, Topic, new_id
+from kairo.assistant.contracts import (
+    Action,
+    ActionResult,
+    Origin,
+    ToolProvider,
+    Topic,
+    new_id,
+)
 from kairo.assistant.executor import Executor
 from kairo.assistant.fallbacks import (
     ConservativeGuardian,
@@ -68,6 +75,7 @@ class AssistantConfig:
     port: int = DEFAULT_PORT
     ipc: bool = True
     voice: bool = True
+    orb: bool = True  # start the desktop orb (Windows, when OrbPopup.exe is built)
     confirm_timeout_s: float = 30.0
     tool_timeout_s: float = 20.0
     ack_threshold_ms: float = 1500.0
@@ -230,6 +238,7 @@ class Kairo:
         )
         bus.subscribe(VOICE_TOPICS, self.orb.on_voice_event, name="orb.voice")
         self.ipc: IPCServer | None = None
+        self.orb_launcher: Any = None
         self.started_at = 0.0
         self.running = False
         self._stop_event: asyncio.Event | None = None
@@ -260,6 +269,8 @@ class Kairo:
                 port=self.config.port,
             )
             await self.ipc.start()
+            if self.config.orb:
+                self._start_orb()
         self.started_at = time.time()
         self.running = True
         _current = self
@@ -272,6 +283,8 @@ class Kairo:
         self.running = False
         await self.tasks.cancel_all()
         self.broker.cancel_all()
+        if self.orb_launcher is not None:
+            self.orb_launcher.stop()
         if self.ipc is not None:
             await self.ipc.stop()
         try:
@@ -283,6 +296,20 @@ class Kairo:
             _current = None
         if self._stop_event is not None:
             self._stop_event.set()
+
+    def _start_orb(self) -> None:
+        from kairo.assistant.orb_launcher import OrbLauncher, find_orb_exe
+
+        assert self.ipc is not None
+        launcher = OrbLauncher(
+            find_orb_exe(self.config.resolved_config_dir()),
+            url=f"http://127.0.0.1:{self.ipc.port}",
+            token=self.ipc.token or "",
+        )
+        if launcher.start():
+            self.orb_launcher = launcher
+            # Kairo talking on its own (announcements, task results) shows the orb too.
+            self.bus.subscribe(Topic.SPEAKING_START, lambda _t, _p: launcher.show())
 
     def request_stop(self) -> None:
         if self._stop_event is not None:
@@ -352,6 +379,10 @@ class Kairo:
 
     async def panic(self) -> None:
         await self.turns.panic()
+
+    async def run_tool(self, tool: str, args: Mapping[str, Any]) -> ActionResult:
+        """Run one catalog tool for the UI (goes through Guardian like everything)."""
+        return await self.executor.execute(Action(tool, dict(args), origin=Origin.TEXT))
 
     async def resume(self) -> None:
         """Clear a panic stop (dashboard or IPC); same as saying 'resume'."""
@@ -433,6 +464,8 @@ def build_kairo(
         cfg = config
     else:
         cfg = AssistantConfig.from_mapping(config)
+    if fake and not (isinstance(config, Mapping) and "orb" in config):
+        cfg.orb = False  # fakes never pop up the real desktop orb unless asked to
     bus = EventBus()
     status: dict[str, SubsystemStatus] = {}
     pool: dict[str, Any] = {"fake": fake, "publish": bus.publish, "bus": bus}

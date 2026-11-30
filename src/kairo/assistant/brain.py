@@ -48,7 +48,7 @@ from kairo.assistant.interfaces import (
 from kairo.assistant.llm import BrainLoop, LLMError, LLMResult, TurnState
 from kairo.assistant.observability import Tracer, TurnTrace
 from kairo.assistant.orb import OrbTracker
-from kairo.assistant.speech import Speaker
+from kairo.assistant.speech import Speaker, raise_if_cancelling
 from kairo.assistant.tasks import TaskBoard
 from kairo.assistant.yesno import Answer, interpret
 
@@ -182,7 +182,9 @@ class TurnManager:
         self.orb.turn_started()
         ok = True
         try:
-            return await self._run_turn(text, state, trace)
+            outcome = await self._run_turn(text, state, trace)
+            raise_if_cancelling()  # a stop/supersede must win even if swallowed
+            return outcome
         except asyncio.CancelledError:
             ok = False
             raise

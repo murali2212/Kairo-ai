@@ -19,6 +19,20 @@ logger = logging.getLogger(__name__)
 _END = object()
 
 
+def raise_if_cancelling() -> None:
+    """Re-raise a cancellation that an awaited child task swallowed.
+
+    asyncio gotcha: when a task is cancelled while awaiting another task, the
+    cancel is forwarded to that child. If the child swallows it (a voice engine
+    returning normally from an interrupted ``speak()``), the parent resumes as
+    if nothing happened and the cancel is lost. ``Task.cancelling()`` still
+    records the request, so check it after such awaits.
+    """
+    task = asyncio.current_task()
+    if task is not None and task.cancelling():
+        raise asyncio.CancelledError
+
+
 class SpeechStream:
     """One streamed utterance. ``feed()`` text, then ``close()`` and ``wait()``."""
 
@@ -64,6 +78,7 @@ class SpeechStream:
                 raise
             except Exception:
                 logger.exception("speech stream failed")
+            raise_if_cancelling()
 
     def cancel(self) -> None:
         self.close()
@@ -110,6 +125,7 @@ class Speaker:
             raise
         except Exception:
             logger.exception("speak failed")
+        raise_if_cancelling()
 
     def say_soon(self, text: str) -> asyncio.Task[None]:
         """Fire-and-forget :meth:`say` (acknowledgements)."""

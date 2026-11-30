@@ -161,7 +161,8 @@ async def test_orb_transitions_and_priorities() -> None:
     ]
     orb.error()
     assert orb.state is OrbState.ERROR
-    time.sleep(0.06)
+    # Windows' monotonic clock ticks every ~15.6 ms: leave several ticks of margin.
+    time.sleep(0.2)
     assert orb.refresh() is OrbState.IDLE
     orb.error()
     orb.clear_error()
