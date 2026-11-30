@@ -95,11 +95,9 @@ class PhraseChunker:
 
     def _emit(self, raw: str, out: list[str]) -> None:
         text = clean_for_speech(raw)
-        if text and count_words(text) > 0:
+        if text and count_words(text) > 0:  # punctuation-only leftovers are dropped
             out.append(text)
             self._first_done = True
-        elif text and out:  # stray punctuation: attach to the previous phrase
-            out[-1] = clean_for_speech(out[-1] + text)
 
     def _scan(
         self, p: str, *, hard_end: bool, out: list[str], consumed_all: bool

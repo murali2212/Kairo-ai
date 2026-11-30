@@ -111,6 +111,7 @@ class ReferenceGate:
         self._coupling = initial_coupling
         self._far = _FarQueue()
         self._hist: deque[float] = deque(maxlen=max(1, int(window_ms // 20)))
+        self._ratios: deque[float] = deque(maxlen=100)
         self.suppressed = False
         self.suppressed_frames = 0
 
@@ -130,12 +131,16 @@ class ReferenceGate:
             self.suppressed = False
             return frame
         ratio = near_level / far_level
-        # Min-tracking with slow upward drift: echo-only frames pull the
-        # estimate down quickly; owner speech can only nudge it up slowly.
-        if ratio < self._coupling:
-            self._coupling = 0.7 * self._coupling + 0.3 * ratio
-        else:
-            self._coupling = min(1.0, self._coupling * 1.002)
+        # Near-silent frames say nothing (echo not arrived yet); clear double
+        # talk must not drag the echo estimate up.
+        learning = len(self._ratios) < 10 or ratio <= self._coupling * self._margin
+        if near_level > 1e-3 and learning:
+            self._ratios.append(ratio)
+        if len(self._ratios) >= 10:
+            # Robust coupling estimate: most frames during playback are echo
+            # only, so an upper quantile tracks the echo path; owner speech is
+            # a minority and must beat it by ``margin_db``.
+            self._coupling = float(np.quantile(np.fromiter(self._ratios, float), 0.75))
         echo_est = self._coupling * far_level
         if near_level < echo_est * self._margin:
             self.suppressed = True
@@ -151,6 +156,7 @@ class ReferenceGate:
     def reset(self) -> None:
         self._far.clear()
         self._hist.clear()
+        self._ratios.clear()
         self._coupling = self._initial
         self.suppressed = False
 

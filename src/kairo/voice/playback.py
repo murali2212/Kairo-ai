@@ -45,6 +45,7 @@ class PlaybackQueue:
         self._input_done = False
         self._stopped = False
         self._wake = asyncio.Event()
+        self._stop_evt = asyncio.Event()
         self.first_audio_ms: float | None = None
         self.stopped_at_ms: float | None = None
 
@@ -103,6 +104,7 @@ class PlaybackQueue:
         if self._aec is not None:
             self._aec.clear_far()
         self._wake.set()
+        self._stop_evt.set()
         return self.played_ms()
 
     async def play(self) -> None:
@@ -113,7 +115,7 @@ class PlaybackQueue:
             if ready:
                 buffered = self._sink.buffered_ms()
                 if buffered > self._lead:
-                    await self._clock.sleep(buffered - self._lead)
+                    await self._sleep(buffered - self._lead)
                     continue
                 frame, self._pending = self._pending[:n], self._pending[n:]
                 if self._stopped:
@@ -131,10 +133,19 @@ class PlaybackQueue:
                 if remaining <= 0:
                     self._played = self._written
                     return
-                await self._clock.sleep(remaining)
+                await self._sleep(remaining)
             else:
                 self._wake.clear()
                 await self._wake.wait()
+
+    async def _sleep(self, ms: float) -> None:
+        """Clock sleep that :meth:`stop` cuts short."""
+        sleeper = asyncio.ensure_future(self._clock.sleep(ms))
+        stopper = asyncio.ensure_future(self._stop_evt.wait())
+        await asyncio.wait({sleeper, stopper}, return_when=asyncio.FIRST_COMPLETED)
+        for t in (sleeper, stopper):
+            if not t.done():
+                t.cancel()
 
 
 __all__ = ["PlaybackQueue"]
