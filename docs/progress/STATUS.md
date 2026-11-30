@@ -8,8 +8,9 @@
 | Reflex + Router | `kairo.reflex`, `kairo.router` | zero-AI commands, learned replays, shortcuts, routing |
 | Hands | `kairo.hands` | Windows control + fake desktop; live tests pass on windows-latest |
 | Models + Local | `kairo.models`, `kairo.local` | 18 providers, fallback, vault, voice model switching; local setup untested (needs GPU laptop) |
+| Desktop orb + dashboard | `desktop/orb`, `kairo.assistant.web` | Murali's orb with "hey kairo" wake phrase, sends commands to Kairo and speaks replies (Windows speech); double-click opens the dashboard. Built and launched on windows-latest CI; not yet tried on the laptop. Try it: docs/QUICKSTART-WINDOWS.md |
 
-Tests: full suite 12,513 passed / 0 failed (Linux). Windows CI (`Kairo on Windows`): 2,303 passed / 0 failed.
+Tests: full suite 12,529 passed / 0 failed (Linux). Windows CI (`Kairo on Windows`): 2,318 passed / 0 failed, orb compiled.
 
 ## Paused: work in progress on pushed branches (not reviewed, not merged)
 | Branch | Approx. state | Remaining |
