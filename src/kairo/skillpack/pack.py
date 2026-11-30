@@ -25,6 +25,7 @@ from kairo.skillpack.frontmatter import (
     SKILL_FILE,
     FrontmatterError,
     parse_allowed_tools,
+    parse_summary,
     parse_triggers,
     read_skill_document,
 )
@@ -77,6 +78,7 @@ class SkillEntry:
     bundled: bool
     source: str  # "kairo", "vendor:<upstream>", or the installer source
     triggers: tuple[str, ...] = ()
+    summary: str = ""
     allowed_tools: tuple[str, ...] = ()
     license: str = ""
 
@@ -209,11 +211,13 @@ class SkillPack:
                     continue
                 managed = manager.resolve(name)
                 triggers: list[str] = []
+                summary = ""
                 tools: list[str] = []
                 license_text = ""
                 try:
                     doc = read_skill_document(skill_dir)
                     triggers = parse_triggers(doc.frontmatter.get("metadata"))
+                    summary = parse_summary(doc.frontmatter.get("metadata"))
                     tools = parse_allowed_tools(doc.frontmatter.get("allowed-tools"))
                     license_text = str(doc.frontmatter.get("license", "") or "")
                 except (FrontmatterError, OSError, TypeError) as exc:
@@ -228,6 +232,7 @@ class SkillPack:
                     and resolved.is_relative_to(bundled_root),
                     source=_source_of(resolved, bundled_root, managed.metadata),
                     triggers=tuple(triggers),
+                    summary=summary,
                     allowed_tools=tuple(tools),
                     license=license_text,
                 )
@@ -237,7 +242,7 @@ class SkillPack:
     def ranker(self) -> SkillRanker:
         if self._ranker is None:
             self._ranker = SkillRanker(
-                SkillDoc(e.name, e.description, e.triggers, e.path)
+                SkillDoc(e.name, e.description, e.triggers, e.path, e.summary)
                 for e in self.entries.values()
             )
         return self._ranker

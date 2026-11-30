@@ -18,6 +18,8 @@ import yaml
 SKILL_FILE = "SKILL.md"
 TRIGGERS_KEY = "kairo-triggers"
 """``metadata`` key holding ``;``-separated trigger phrases for the ranker."""
+SUMMARY_KEY = "kairo-summary"
+"""``metadata`` key holding the short instructions injected into the prompt."""
 
 
 class FrontmatterError(ValueError):
@@ -90,6 +92,14 @@ def parse_allowed_tools(value: Any) -> list[str]:
     return [p for p in parts if p]
 
 
+def parse_summary(metadata: Any) -> str:
+    """Return ``metadata.kairo-summary`` (one short paragraph) or ''."""
+    if not isinstance(metadata, dict):
+        return ""
+    value = metadata.get(SUMMARY_KEY)
+    return " ".join(str(value).split()) if value else ""
+
+
 def parse_triggers(metadata: Any) -> list[str]:
     """Return the trigger phrases stored under ``metadata.kairo-triggers``."""
     if not isinstance(metadata, dict):
@@ -107,9 +117,11 @@ def parse_triggers(metadata: Any) -> list[str]:
 __all__ = [
     "FrontmatterError",
     "SKILL_FILE",
+    "SUMMARY_KEY",
     "SkillDocument",
     "TRIGGERS_KEY",
     "parse_allowed_tools",
+    "parse_summary",
     "parse_triggers",
     "read_skill_document",
     "split_frontmatter",

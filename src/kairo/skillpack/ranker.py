@@ -104,15 +104,22 @@ class SkillDoc:
     description: str
     triggers: tuple[str, ...] = ()
     path: Path | None = None
+    summary: str = ""
 
 
 @dataclass(frozen=True, slots=True)
 class SkillMatch:
-    """One ranked skill for a query."""
+    """One ranked skill for a query.
+
+    ``short_instructions`` is the one-paragraph summary the brain injects into
+    the prompt (``kairo.assistant.prompt`` reads it first); the full body is
+    fetched on demand with the ``skills.use`` tool.
+    """
 
     name: str
     score: float
     description: str
+    short_instructions: str = ""
     path: Path | None = None
     matched_terms: tuple[str, ...] = ()
     matched_phrases: tuple[str, ...] = ()
@@ -237,6 +244,8 @@ class SkillRanker:
                 name=self._docs[i].doc.name,
                 score=round(score, 4),
                 description=self._docs[i].doc.description,
+                short_instructions=self._docs[i].doc.summary
+                or self._docs[i].doc.description,
                 path=self._docs[i].doc.path,
                 matched_terms=tuple(terms.get(i, ())),
                 matched_phrases=tuple(phrases.get(i, ())),
