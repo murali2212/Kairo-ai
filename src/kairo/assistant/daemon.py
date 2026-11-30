@@ -353,6 +353,10 @@ class Kairo:
     async def panic(self) -> None:
         await self.turns.panic()
 
+    async def resume(self) -> None:
+        """Clear a panic stop (dashboard or IPC); same as saying 'resume'."""
+        await self.turns.resume()
+
     def confirm_respond(self, confirm_id: str, approved: bool) -> bool:
         return self.broker.respond_click(confirm_id, approved)
 

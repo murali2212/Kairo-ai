@@ -439,12 +439,16 @@ class TurnManager:
         except Exception:
             return True
 
+    async def resume(self) -> None:
+        """Clear a panic halt."""
+        try:
+            self.guardian.resume()
+        except Exception:
+            logger.exception("guardian.resume failed")
+
     async def _while_halted(self, text: str, turn_id: str) -> TurnOutcome:
         if _RESUME_WORDS.search(text):
-            try:
-                self.guardian.resume()
-            except Exception:
-                logger.exception("guardian.resume failed")
+            await self.resume()
             reply = "I'm back."
         else:
             reply = "I'm stopped. Say 'resume' when you want me back."

@@ -319,6 +319,16 @@ async def test_panic_over_ipc(core, tmp_path) -> None:  # type: ignore[no-untype
     assert health["halted"] and not health["ok"] and health["ipc_port"] == core.ipc.port
 
 
+async def test_resume_over_ipc_clears_panic(core, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    async with IPCClient(port=core.ipc.port, config_dir=tmp_path) as c:
+        await c.call("assistant.panic")
+        await c.next_event("guardian.panic")
+        assert core.guardian.is_halted
+        assert await c.call("assistant.resume") == {"ok": True}
+    assert not core.guardian.is_halted
+    assert core.health()["halted"] is False
+
+
 async def test_jsonable() -> None:
     from kairo.assistant.contracts import DrawCommand, DrawKind
 

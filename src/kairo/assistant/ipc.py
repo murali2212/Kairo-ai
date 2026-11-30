@@ -109,6 +109,8 @@ class IPCBackend(Protocol):
 
     async def panic(self) -> None: ...
 
+    async def resume(self) -> None: ...
+
     def confirm_respond(self, confirm_id: str, approved: bool) -> bool: ...
 
     def open_dashboard(self) -> None: ...
@@ -166,6 +168,7 @@ class IPCServer:
             "assistant.listen": self._m_listen,
             "assistant.cancel": self._m_cancel,
             "assistant.panic": self._m_panic,
+            "assistant.resume": self._m_resume,
             "confirm.respond": self._m_confirm,
             "ui.open_dashboard": self._m_open_dashboard,
             "overlay.done": self._m_overlay_done,
@@ -341,6 +344,10 @@ class IPCServer:
 
     async def _m_panic(self, params: Mapping[str, Any], client: str) -> Any:
         await self.backend.panic()
+        return {"ok": True}
+
+    async def _m_resume(self, params: Mapping[str, Any], client: str) -> Any:
+        await self.backend.resume()
         return {"ok": True}
 
     async def _m_confirm(self, params: Mapping[str, Any], client: str) -> Any:
