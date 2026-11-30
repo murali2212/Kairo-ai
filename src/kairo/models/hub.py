@@ -181,6 +181,7 @@ class Hub:
                 temperature=temperature,
                 key=key,
                 state=self._state.setdefault(spec.name, {}),
+                role=role,
             )
             t0 = self.clock.now()
             deadline = None if (last or not budget_ms) else t0 + budget_ms / 1000.0

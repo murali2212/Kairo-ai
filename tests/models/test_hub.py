@@ -349,3 +349,43 @@ async def test_request_body_tool_names_are_wire_safe(fake_hub) -> None:  # noqa:
     call = fake_hub.fake.calls[-1]
     assert call.names.wire("windows.place") == "windows__place"
     assert call.tools[0]["parameters"] == {"type": "object", "properties": {}}
+
+
+async def test_real_hub_defaults_and_module_set_key_without_hub(
+    monkeypatch, tmp_path
+) -> None:  # noqa: ANN001
+    import sys
+    import types
+
+    import kairo.models as models_pkg
+
+    store: dict = {}
+    fake_keyring = types.SimpleNamespace(
+        get_password=lambda s, u: store.get((s, u)),
+        set_password=lambda s, u, p: store.__setitem__((s, u), p),
+        delete_password=lambda s, u: store.pop((s, u)),
+    )
+    monkeypatch.setitem(sys.modules, "keyring", fake_keyring)
+    monkeypatch.setenv("KAIRO_HOME", str(tmp_path))
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-from-env-1")
+    hub = build_model_hub()
+    assert hub.config.path == tmp_path / "kairo.toml"
+    assert hub.ledger.path == str(tmp_path / "model_usage.sqlite")
+    assert store[("kairo", "groq")] == "gsk-from-env-1"
+    await hub.aclose()
+    monkeypatch.setattr(models_pkg, "_active_hub", None)
+
+    class Transport(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request):  # noqa: ANN001, ANN201
+            return httpx.Response(200, json={"data": []})
+
+    from kairo.models import transport as tr
+
+    orig = tr.ClientPool.__init__
+    monkeypatch.setattr(
+        tr.ClientPool,
+        "__init__",
+        lambda self, transport=None, **kw: orig(self, Transport(), **kw),
+    )
+    out = await set_key("mistral", "mk-new-123456")
+    assert out["validated"] is True and store[("kairo", "mistral")] == "mk-new-123456"

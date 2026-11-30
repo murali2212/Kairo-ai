@@ -8,7 +8,8 @@ script queued for it; a script is a list of steps with virtual-clock delays::
     fake.script("google:gemini-2.5-flash",
                 [Token("Hel", delay=0.2), Call("apps.open", {"name": "x"})])
 
-With no script queued the fake echoes the last user message, so a fake hub is
+With no script queued the fake echoes the last user message (in the same
+words as the assistant's offline ``EchoModelHub``), so a fake hub is
 usable end to end.
 """
 
@@ -120,7 +121,8 @@ class FakeModel:
         last = next(
             (m.content for m in reversed(call.messages) if m.role == "user"), ""
         )
-        words = f"You said: {last}".split(" ")
+        # Same text as kairo.assistant's offline EchoModelHub.
+        words = f"(fake {call.role or 'fast'} model) You said: {last}".split(" ")
         return [Token(w if i == 0 else f" {w}") for i, w in enumerate(words)]
 
 

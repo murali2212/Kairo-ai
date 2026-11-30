@@ -69,6 +69,7 @@ class CallSpec:
     temperature: float = 0.3
     key: str | None = None  # revealed secret; never logged
     state: dict[str, Any] = field(default_factory=dict)  # per-provider dialect memory
+    role: str = ""
 
 
 @dataclass(slots=True)
