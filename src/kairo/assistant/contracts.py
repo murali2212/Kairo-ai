@@ -279,6 +279,9 @@ class Topic(str, Enum):
     # ui
     ORB_STATE = "ui.orb_state"
     OPEN_DASHBOARD = "ui.open_dashboard"
+    KEY_REQUEST = (
+        "ui.key_request"  # {id, provider, label, replace}: open the secure key box
+    )
     DRAW = "ui.draw"
     MODEL_CHANGED = "models.changed"
 

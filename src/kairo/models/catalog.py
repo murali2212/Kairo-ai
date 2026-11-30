@@ -288,9 +288,9 @@ DEFAULT_ROLES: dict[str, list[str]] = {
         "google:gemini-2.5-flash",
         "ollama:qwen3:8b",
     ],
-    "smart": ["anthropic:claude-sonnet-5-5", "openai:gpt-5", "ollama:qwen3:32b"],
+    "smart": ["anthropic:claude-opus-5-5", "openai:gpt-5", "ollama:qwen3:32b"],
     "vision": ["google:gemini-2.5-flash", "openai:gpt-5-mini", "ollama:qwen2.5vl:7b"],
-    "code": ["anthropic:claude-sonnet-5-5", "deepseek:deepseek-chat"],
+    "code": ["anthropic:claude-opus-5-5", "deepseek:deepseek-chat"],
     "embed": ["local:bge-small"],
 }
 
@@ -309,9 +309,9 @@ DEFAULT_TTFT_BUDGET_MS: dict[str, float] = {
 PROVIDER_ROLE_DEFAULTS: dict[str, dict[str, str]] = {
     "anthropic": {
         "fast": "claude-haiku-5-5",
-        "smart": "claude-sonnet-5-5",
-        "vision": "claude-sonnet-5-5",
-        "code": "claude-sonnet-5-5",
+        "smart": "claude-opus-5-5",
+        "vision": "claude-opus-5-5",
+        "code": "claude-opus-5-5",
     },
     "openai": {
         "fast": "gpt-5-mini",

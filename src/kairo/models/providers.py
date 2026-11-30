@@ -28,7 +28,7 @@ from kairo.models.switcher import ModelSwitcher, SwitchResult
 
 logger = logging.getLogger(__name__)
 
-KEY_REQUEST_TOPIC = "ui.key_request"
+KEY_REQUEST_TOPIC = Topic.KEY_REQUEST.value
 TOOLS = (
     "models.switch",
     "models.use_local",

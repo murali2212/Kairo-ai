@@ -55,6 +55,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Kairo assistant: OS keychain for API keys, HTTP/2 for model streaming.
+assistant = [
+    "keyring>=25",
+    "h2>=4",
+]
 # Kairo Hands: Windows computer control (installed only on Windows).
 windows = [
     "pywin32>=306; sys_platform == 'win32'",

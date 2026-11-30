@@ -174,11 +174,12 @@ def _setup(installed=INSTALLED, keys=None):  # noqa: ANN001, ANN202
 async def test_switch_role_prepends_and_keeps_fallbacks() -> None:
     hub, sw = _setup()
     before = hub.current()["smart"]
-    res = await sw.switch("use opus for hard tasks")
+    res = await sw.switch("use sonnet for hard tasks")
     assert (
-        res.ok and res.message == "Now using anthropic:claude-opus-5-5 for hard tasks."
+        res.ok
+        and res.message == "Now using anthropic:claude-sonnet-5-5 for hard tasks."
     )
-    assert hub.current()["smart"] == ["anthropic:claude-opus-5-5", *before]
+    assert hub.current()["smart"] == ["anthropic:claude-sonnet-5-5", *before]
     assert hub.current()["fast"] == before_fast(hub)
     assert res.undo is not None and res.undo.data["roles"]["smart"] == before
 
@@ -194,7 +195,7 @@ async def test_switch_all_uses_role_defaults_and_skips_vision_when_needed() -> N
     assert res.ok
     cur = hub.current()
     assert cur["fast"][0] == "anthropic:claude-haiku-5-5"
-    assert cur["smart"][0] == "anthropic:claude-sonnet-5-5"
+    assert cur["smart"][0] == "anthropic:claude-opus-5-5"
     res = await sw.switch("deepseek")
     assert res.ok and hub.current()["vision"][0] != "deepseek:deepseek-chat"
 
