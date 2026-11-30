@@ -52,7 +52,7 @@ async def test_taught_shortcut_replays_with_replay_origin() -> None:
     p = FakeProvider(TOOLS)
     k = _kairo(p)
     taught = await k.turns.handle(
-        "when I say focus mode, close slack and open notion", origin=Origin.VOICE
+        "when I say focus mode, close notepad and open calculator", origin=Origin.VOICE
     )
     assert taught.route == "instant"
     p.calls.clear()
@@ -88,7 +88,7 @@ async def test_user_taught_shortcut_survives_a_failed_replay() -> None:
         behaviour={"apps.close": lambda a: ActionResult(ok=False, message="No.")},
     )
     k = _kairo(p)
-    await k.turns.handle("when I say quiet time, close slack", origin=Origin.VOICE)
+    await k.turns.handle("when I say quiet time, close notepad", origin=Origin.VOICE)
     await k.turns.handle("quiet time", origin=Origin.VOICE)
     assert k.reflex.handle("quiet time").handled  # kept: the owner named it
 
