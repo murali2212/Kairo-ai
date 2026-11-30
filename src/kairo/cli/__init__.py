@@ -172,6 +172,11 @@ if not _DATA_BOUNDARY_BOOTSTRAP:
     cli.add_command(connect, "connect")
     cli.add_command(digest, "digest")
 
+    # Kairo assistant core (lazy: the daemon is imported only when run)
+    from kairo.cli.assistant_cmd import assistant
+
+    cli.add_command(assistant, "assistant")
+
     # Deep Research setup pulls the ingestion pipeline (embeddings/numpy). Guard
     # it so an import-time dependency failure cannot take down the whole CLI.
     try:
