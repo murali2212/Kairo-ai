@@ -52,7 +52,7 @@ async def test_taught_shortcut_replays_with_replay_origin() -> None:
     p = FakeProvider(TOOLS)
     k = _kairo(p)
     taught = await k.turns.handle(
-        "when I say focus mode, close slack and open notion", origin=Origin.VOICE
+        "when I say focus mode, close notepad and open calculator", origin=Origin.VOICE
     )
     assert taught.route == "instant"
     p.calls.clear()
@@ -88,7 +88,7 @@ async def test_user_taught_shortcut_survives_a_failed_replay() -> None:
         behaviour={"apps.close": lambda a: ActionResult(ok=False, message="No.")},
     )
     k = _kairo(p)
-    await k.turns.handle("when I say quiet time, close slack", origin=Origin.VOICE)
+    await k.turns.handle("when I say quiet time, close notepad", origin=Origin.VOICE)
     await k.turns.handle("quiet time", origin=Origin.VOICE)
     assert k.reflex.handle("quiet time").handled  # kept: the owner named it
 
@@ -123,3 +123,34 @@ async def test_learned_state_persists_across_restarts(tmp_path, monkeypatch) -> 
     k2 = build_kairo(providers=[FakeProvider(TOOLS)], config=cfg)
     res = k2.reflex.handle("movie time")
     assert res.handled and res.actions[0].tool == "system.volume"
+
+
+async def test_spoken_key_change_opens_secure_box_and_dashboard_stores_key() -> None:
+    from kairo.models.hub import Hub
+
+    k = _kairo(FakeProvider(TOOLS))
+    assert isinstance(k.hub, Hub)
+    seen: list[tuple[str, dict]] = []
+    k.bus.subscribe("*", lambda topic, payload: seen.append((topic, dict(payload))))
+    out = await k.turns.handle("change my openai api key", origin=Origin.VOICE)
+    await k.bus.drain()
+    assert out.route == "instant"
+    topics = [t for t, _ in seen]
+    assert "ui.open_dashboard" in topics and "ui.key_request" in topics
+    req = next(p for t, p in seen if t == "ui.key_request")
+    assert req["provider"] == "openai"
+    secret = "sk-test-" + "x" * 40
+    await k.set_key("openai", secret)
+    assert k.hub.vault.has("openai")
+    assert all(secret not in repr(p) for _, p in seen)
+
+
+async def test_unhandled_request_goes_to_the_model_hub() -> None:
+    p = FakeProvider(TOOLS)
+    k = _kairo(p)
+    out = await k.turns.handle(
+        "explain how rainbows form in two sentences", origin=Origin.TEXT
+    )
+    assert out.handled_by == "llm" and out.route in {"easy", "work", "show"}
+    assert "rainbows" in out.reply  # the (fake) model hub answered
+    assert p.calls == []

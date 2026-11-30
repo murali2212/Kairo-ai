@@ -34,6 +34,7 @@ Messages are UTF-8 JSON objects, one per WebSocket text frame.
 | `tasks.update` | `{"id", "title", "status": "queued\|running\|needs_you\|done\|failed", "detail"}` |
 | `ui.draw` | `{"commands": [DrawCommand...], "replace": bool}` |
 | `ui.open_dashboard` | `{}`: show and focus the dashboard window |
+| `ui.key_request` | `{"id": str, "provider": str, "label": str, "replace": bool}`: open the secure API-key box in the dashboard; the dashboard answers with `keys.set` |
 | `models.changed` | `{"roles": {role: [chain]}}` |
 
 `DrawCommand` is the JSON form of `kairo.assistant.contracts.DrawCommand`:

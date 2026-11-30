@@ -279,6 +279,9 @@ class Topic(str, Enum):
     # ui
     ORB_STATE = "ui.orb_state"
     OPEN_DASHBOARD = "ui.open_dashboard"
+    KEY_REQUEST = (
+        "ui.key_request"  # {id, provider, label, replace}: open the secure key box
+    )
     DRAW = "ui.draw"
     MODEL_CHANGED = "models.changed"
 
@@ -405,7 +408,12 @@ TOOL_CATALOG: dict[str, ActionSpec] = {
             "files.search",
             "Find files by name or content",
             L0,
-            {"query": "text", "folder": "optional"},
+            {
+                "query": "text",
+                "folder": "optional",
+                "limit": "optional: int",
+                "content": "optional: bool",
+            },
         ),
         _s("files.open", "Open a file with its default app", L1, {"path": "path"}),
         _s(
@@ -491,7 +499,7 @@ TOOL_CATALOG: dict[str, ActionSpec] = {
             "system.screenshot",
             "Take a screenshot to a file / clipboard",
             L1,
-            {"target": "screen|window|region"},
+            {"target": "screen|window|region", "region": "optional: x,y,w,h"},
             replayable=True,
         ),
         _s(
@@ -526,14 +534,20 @@ TOOL_CATALOG: dict[str, ActionSpec] = {
             "input.click",
             "Click at a screen point or UI element",
             L1,
-            {"x": "px", "y": "px", "element": "uia ref"},
+            {
+                "x": "px",
+                "y": "px",
+                "element": "uia ref",
+                "button": "optional: left|right|middle",
+                "count": "optional: int",
+            },
             reads_context=True,
         ),
         _s(
             "uia.find",
             "Find UI elements in an app window",
             L0,
-            {"app": "app", "query": "name/role"},
+            {"app": "app", "query": "name/role", "limit": "optional: int"},
             reads_context=True,
         ),
         _s(
@@ -547,7 +561,11 @@ TOOL_CATALOG: dict[str, ActionSpec] = {
             "shell.run",
             "Run a PowerShell command",
             L2,
-            {"command": "powershell", "cwd": "optional"},
+            {
+                "command": "powershell",
+                "cwd": "optional",
+                "timeout": "optional: int",
+            },
         ),
         _s(
             "notify.toast",
