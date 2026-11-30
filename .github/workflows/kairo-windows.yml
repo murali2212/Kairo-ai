@@ -1,0 +1,59 @@
+name: Kairo on Windows
+
+# Runs the Kairo assistant layer on a real Windows desktop runner, including the
+# windows_only live tests (Hands: Notepad, clipboard, Recycle Bin, toast, UIA).
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: kairo-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  assistant-layer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # hatch-vcs needs tags/history for the version
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Install dependencies (with Windows control extras)
+        run: uv sync --extra dev --extra server --extra windows
+
+      - name: Kairo assistant tests (including windows_only live tests)
+        shell: bash
+        run: >
+          uv run pytest tests/assistant tests/guardian tests/reflex tests/router
+          tests/hands -q -p no:cacheprovider -rs
+          -m "not live and not cloud and not hub and not needs_gpu and not needs_mic"
+          --junitxml=reports/windows/junit.xml
+
+      - name: Annotate failures
+        if: always()
+        shell: bash
+        run: python scripts/ci/junit_annotations.py reports/windows/junit.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: kairo-windows-junit
+          path: reports/windows/junit.xml

@@ -55,6 +55,28 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Kairo assistant: OS keychain for API keys, HTTP/2 for model streaming.
+assistant = [
+    "keyring>=25",
+    "h2>=4",
+]
+# Kairo Hands: Windows computer control (installed only on Windows).
+windows = [
+    "pywin32>=306; sys_platform == 'win32'",
+    "comtypes>=1.4; sys_platform == 'win32'",
+    "uiautomation>=2.0.20; sys_platform == 'win32'",
+    "pycaw>=20240210; sys_platform == 'win32'",
+    "screen-brightness-control>=0.24; sys_platform == 'win32'",
+    "send2trash>=1.8.3; sys_platform == 'win32'",
+    "mss>=9.0; sys_platform == 'win32'",
+    "winrt-runtime>=2.3; sys_platform == 'win32'",
+    "winrt-Windows.Foundation>=2.3; sys_platform == 'win32'",
+    "winrt-Windows.Foundation.Collections>=2.3; sys_platform == 'win32'",
+    "winrt-Windows.Devices.Radios>=2.3; sys_platform == 'win32'",
+    "winrt-Windows.Media.Control>=2.3; sys_platform == 'win32'",
+    "winrt-Windows.UI.Notifications>=2.3; sys_platform == 'win32'",
+    "winrt-Windows.Data.Xml.Dom>=2.3; sys_platform == 'win32'",
+]
 dev = [
     "maturin>=1.12.6",
     "pytest>=8",

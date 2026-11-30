@@ -7,7 +7,7 @@ Messages are UTF-8 JSON objects, one per WebSocket text frame.
 - On start the core writes a random token to `<kairo config dir>/ui_token` (file mode 600 where supported).
 - The client's **first** message must be:
   ```json
-  {"type": "hello", "token": "<ui_token>", "client": "orb" | "dashboard" | "overlay", "version": 1}
+  {"type": "hello", "token": "<ui_token>", "client": "orb" | "dashboard" | "overlay" | "cli", "version": 1}
   ```
 - The server replies with `{"type": "welcome", "state": {...}}` or closes the connection with code 4401.
 - The server rejects any HTTP `Origin` header that is not absent, `null`, `tauri://localhost`, `http://tauri.localhost`,
@@ -21,6 +21,8 @@ Messages are UTF-8 JSON objects, one per WebSocket text frame.
 ```
 | Topic | Payload |
 |---|---|
+| `voice.level` | `{"level": 0.0-1.0}` (mic/speech loudness, at most ~30 Hz) |
+| `voice.barge_in` | `{"heard": str}`: the words actually played before the interruption |
 | `ui.orb_state` | `{"state": "idle\|listening\|thinking\|speaking\|working\|needs_you\|error", "level": 0.0-1.0}` (level = mic/speech loudness, at most ~30 Hz) |
 | `voice.partial` / `voice.final` | `{"text": str, "turn_id": str}` |
 | `brain.token` | `{"text": str, "turn_id": str}` |
@@ -32,6 +34,7 @@ Messages are UTF-8 JSON objects, one per WebSocket text frame.
 | `tasks.update` | `{"id", "title", "status": "queued\|running\|needs_you\|done\|failed", "detail"}` |
 | `ui.draw` | `{"commands": [DrawCommand...], "replace": bool}` |
 | `ui.open_dashboard` | `{}`: show and focus the dashboard window |
+| `ui.key_request` | `{"id": str, "provider": str, "label": str, "replace": bool}`: open the secure API-key box in the dashboard; the dashboard answers with `keys.set` |
 | `models.changed` | `{"roles": {role: [chain]}}` |
 
 `DrawCommand` is the JSON form of `kairo.assistant.contracts.DrawCommand`:
@@ -50,15 +53,16 @@ Reply: `{"type": "result", "id": 7, "result": ...}` or `{"type": "error", "id": 
 | Method | Params | Notes |
 |---|---|---|
 | `state.get` | `{}` | Returns `state` |
-| `assistant.send_text` | `{"text": str}` | Same as speaking it (origin `text`) |
+| `assistant.send_text` | `{"text": str}` | Same as speaking it (origin `text`). Returns `{"turn_id"}` at once; the answer arrives as `brain.answer` |
 | `assistant.listen` | `{"on": bool}` | Orb single-click / push-to-talk |
 | `assistant.cancel` | `{}` | Stop current speech/generation/actions |
 | `assistant.panic` | `{}` | Guardian panic |
+| `assistant.resume` | `{}` | Clear a panic stop (same as saying "resume") |
 | `confirm.respond` | `{"id": str, "approved": bool}` | A click counts as owner confirmation |
 | `ui.open_dashboard` | `{}` | Orb double-click; core rebroadcasts `ui.open_dashboard` |
 | `overlay.done` | `{"id": str}` | Overlay finished/closed a drawing or a teach-me step |
 | `overlay.step` | `{"direction": "next\|back"}` | Teach-me navigation |
-| `keys.set` | `{"provider": str, "key": str}` | Secure key entry from the dashboard; the key is never echoed back |
+| `keys.set` | `{"provider": str, "key": str}` | Secure key entry; **dashboard clients only** (4003 otherwise); the key is never echoed back |
 
 Error codes: 4001 bad request, 4003 forbidden, 4040 unknown method, 5000 internal.
 
