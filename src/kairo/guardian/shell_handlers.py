@@ -614,7 +614,7 @@ def _powershell(acc, cmd, low, cwd, upstream, depth):  # type: ignore[no-untyped
         lw = low[i]
         name = lw.lstrip("-/").split(":", 1)[0] if lw[:1] in "-/" else ""
         if not name:
-            _script(acc, _requote(args[i:]), "ps", depth + 1, cwd)
+            _script(acc, " ".join(args[i:]), "ps", depth + 1, cwd)
             ran = True
             break
         value = args[i + 1] if i + 1 < len(args) else ""
@@ -625,7 +625,7 @@ def _powershell(acc, cmd, low, cwd, upstream, depth):  # type: ignore[no-untyped
         elif "command".startswith(name):
             if value == "-":
                 acc.features.add("executor")
-            _script(acc, _requote(args[i + 1 :]), "ps", depth + 1, cwd)
+            _script(acc, " ".join(args[i + 1 :]), "ps", depth + 1, cwd)
             ran = True
             break
         elif "file".startswith(name):

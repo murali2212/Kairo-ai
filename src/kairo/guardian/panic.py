@@ -8,7 +8,6 @@ coroutine are scheduled on the running event loop when there is one.
 
 from __future__ import annotations
 
-import asyncio
 import inspect
 import logging
 import threading
@@ -67,6 +66,8 @@ class PanicSwitch:
 
 
 def _schedule(awaitable: Any) -> None:
+    import asyncio
+
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
@@ -88,6 +89,6 @@ async def _guard(awaitable: Any) -> None:
         logger.exception("async panic callback failed")
 
 
-_PENDING: set[asyncio.Task[None]] = set()
+_PENDING: set[Any] = set()  # strong refs to running callback tasks
 
 __all__ = ["PanicCallback", "PanicSwitch"]
