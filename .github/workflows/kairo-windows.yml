@@ -46,6 +46,11 @@ jobs:
           -m "not live and not cloud and not hub and not needs_gpu and not needs_mic"
           --junitxml=reports/windows/junit.xml
 
+      - name: Annotate failures
+        if: always()
+        shell: bash
+        run: python scripts/ci/junit_annotations.py reports/windows/junit.xml
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
