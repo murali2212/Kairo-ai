@@ -20,6 +20,7 @@ from kairo.extend.types import (
     Severity,
     StepKind,
 )
+from kairo.extend.urls import slugify
 
 MCP_VERIFY_TIMEOUT_S = 20.0
 
@@ -228,7 +229,7 @@ def build_plan(
         )
         for s in report.skills:
             plan.registrations.append(
-                Registration("skill", s.name, {"path": str(dest / s.name)})
+                Registration("skill", s.name, {"path": str(dest / slugify(s.name))})
             )
 
     mcp_launch: list[str] = []
