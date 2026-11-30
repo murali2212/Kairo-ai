@@ -348,7 +348,7 @@ TOOL_CATALOG: dict[str, ActionSpec] = {
             {
                 "app": "app name or 'active'",
                 "position": "left|right|top|bottom|full|center|left-third|...",
-                "monitor": "optional: laptop|external|1|2",
+                "monitor": "optional: laptop|external|other|1|2",
             },
             replayable=True,
             undoable=True,

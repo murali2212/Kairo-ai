@@ -53,7 +53,7 @@ from kairo.assistant.tools import ToolRegistry
 
 logger = logging.getLogger(__name__)
 
-PROVIDER_PACKAGES = ("hands", "models", "eyes", "extend", "skillpack")
+PROVIDER_PACKAGES = ("reflex", "hands", "models", "eyes", "extend", "skillpack")
 
 
 class KeyStoreUnavailable(RuntimeError):
@@ -437,11 +437,19 @@ def build_kairo(
     status: dict[str, SubsystemStatus] = {}
     pool: dict[str, Any] = {"fake": fake, "publish": bus.publish, "bus": bus}
 
-    def pick(name: str, given: Any, package: str, factory: str, fallback: Any) -> Any:
+    def pick(
+        name: str,
+        given: Any,
+        package: str,
+        factory: str,
+        fallback: Any,
+        extra: Mapping[str, Any] | None = None,
+    ) -> Any:
         if given is not None:
             status[name] = SubsystemStatus("injected")
             return given
-        built = load_optional(package, factory, pool) if load_subsystems else None
+        args = {**pool, **(extra or {})}
+        built = load_optional(package, factory, args) if load_subsystems else None
         if built is not None:
             status[name] = SubsystemStatus("real")
             return built
@@ -460,8 +468,28 @@ def build_kairo(
     pool["hub"] = pool["model_hub"] = h
     if load_subsystems and "app_index" not in pool:
         pool["app_index"] = load_optional("hands", "build_app_index", pool)
-    r = pick("reflex", reflex, "reflex", "build_reflex", NullReflex())
-    rt = pick("router", router, "router", "build_router", RuleRouter())
+    # Learned replays/shortcuts and routing corrections persist in the config
+    # dir; fakes stay in memory so tests never touch the owner's files.
+    state_dir = None if fake else cfg.resolved_config_dir()
+    r = pick(
+        "reflex",
+        reflex,
+        "reflex",
+        "build_reflex",
+        NullReflex(),
+        {"store_path": state_dir / "reflex.json" if state_dir else None},
+    )
+    rt = pick(
+        "router",
+        router,
+        "router",
+        "build_router",
+        RuleRouter(),
+        {
+            "store_path": state_dir / "router.json" if state_dir else None,
+            "reflex": None if isinstance(r, NullReflex) else r,
+        },
+    )
     v = pick("voice", voice, "voice", "build_voice", TextVoice())
     if not cfg.voice:
         status["voice"] = SubsystemStatus("disabled")

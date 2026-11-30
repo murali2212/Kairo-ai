@@ -211,7 +211,7 @@ class TurnManager:
         if reflex is not None and reflex.handled:
             trace.route = Route.INSTANT.value
             return await self._run_reflex(
-                text, state, trace, reflex.actions, reflex.reply
+                text, state, trace, reflex.actions, reflex.reply, reflex.replay_key
             )
         if _STOP_WORDS.match(text):
             trace.route = "control"
@@ -257,14 +257,27 @@ class TurnManager:
         trace: TurnTrace,
         actions: list[Action],
         reply: str,
+        replay_key: str = "",
     ) -> TurnOutcome:
         for action in actions:
-            action.origin = state.origin
+            # Learned replays keep Origin.REPLAY so Guardian applies replay rules.
+            if action.origin != Origin.REPLAY:
+                action.origin = state.origin
             action.speaker_verified = state.speaker_verified
             action.request_id = state.turn_id
         with trace.span("execute"):
             results = await self.executor.execute_many(actions) if actions else []
         failed = next((r for r in results if not r.ok), None)
+        if replay_key and (
+            failed is not None or any(r.verified is False for r in results)
+        ):
+            # A learned replay that no longer works must not be replayed again.
+            invalidate = getattr(self.reflex, "invalidate", None)
+            if invalidate is not None:
+                try:
+                    invalidate(replay_key)
+                except Exception:
+                    logger.exception("reflex.invalidate failed")
         if failed is not None:
             self.orb.error()
             reply = failed.message or "That didn't work."
