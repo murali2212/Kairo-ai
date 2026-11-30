@@ -114,6 +114,7 @@ LOCAL_WORDS = {
     "machine",
     "on my laptop",
 }
+_LOCAL_TOKENS = {"local", "offline", "locally", "laptop", "device", "computer", "pc"}
 CLOUD_WORDS = {
     "cloud",
     "online",
@@ -299,7 +300,7 @@ def parse_target(text: str, role: str | None = None) -> Target:
     target = Target("unknown", role=chosen, text=t or raw)
     if not t:
         return target
-    if t in LOCAL_WORDS or (set(t.split()) & {"local", "offline", "locally"}):
+    if t in LOCAL_WORDS or (set(t.split()) & _LOCAL_TOKENS):
         target.kind = "local"
         return target
     if t in CLOUD_WORDS or (set(t.split()) & {"cloud", "online"}):
@@ -334,7 +335,8 @@ def parse_target(text: str, role: str | None = None) -> Target:
         provider = PROVIDER_WORDS[key]
         target.kind, target.provider = "model", provider
         if PROVIDERS[provider].local:
-            target.kind, target.local_provider = "local", provider
+            target.kind, target.provider = "local", ""
+            target.local_provider = provider
         return target
     token = t.split(" ")[0]
     for prefix, provider in _MODEL_PREFIXES:

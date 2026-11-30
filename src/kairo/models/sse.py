@@ -8,8 +8,11 @@ colon, and dispatch on blank lines or end of stream.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import AsyncIterable, AsyncIterator, Iterable, Iterator
+
+_LINE_BREAK = re.compile(r"\r\n|\r|\n")
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,7 +72,7 @@ def iter_sse(lines: Iterable[str]) -> Iterator[SSEEvent]:
     """Decode a complete iterable of lines (used by tests and fixtures)."""
     dec = SSEDecoder()
     for line in lines:
-        for part in line.splitlines() or [""]:
+        for part in _LINE_BREAK.split(line):
             ev = dec.feed(part)
             if ev is not None:
                 yield ev
