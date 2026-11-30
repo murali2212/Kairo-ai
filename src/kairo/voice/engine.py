@@ -524,82 +524,81 @@ class KairoVoice:
     async def _synthesize(
         self, pb: PlaybackQueue, text: AsyncIterator[str] | str
     ) -> None:
+        """Chunk the text stream into phrases and stream them through TTS.
+
+        If the provider fails before any audio played, the profile manager is
+        told and the phrases are replayed once on the (possibly new) provider.
+        """
         chunker = PhraseChunker()
+        tokens = _tokens(text)
         sent: list[str] = []
-        state: dict[str, Any] = {
-            "session": None,
-            "t_first_text": None,
-            "first_audio": False,
-        }
         cache = (
             isinstance(text, str)
             and self.clips is not None
             and is_cacheable(text, self.cfg.common_clips)
         )
         collected: list[TTSChunk] = []
-
-        async def open_session() -> TTSSession:
-            provider = self.profiles.tts()
-            state["voice_key"] = provider.voice_key
-            session = await provider.open()
-            state["session"] = session
-            state["reader"] = asyncio.ensure_future(read(session))
-            return session
-
-        async def read(session: TTSSession) -> None:
-            async for chunk in session:
-                if len(chunk.audio) and not state["first_audio"]:
-                    state["first_audio"] = True
-                    if state["t_first_text"] is not None:
-                        self.profiles.report_latency(
-                            "tts", self.clock.now_ms() - state["t_first_text"]
-                        )
-                pb.enqueue(chunk)
-                if cache:
-                    collected.append(chunk)
-
-        async def send(phrase: str) -> None:
-            sent.append(phrase)
-            if state["t_first_text"] is None:
-                state["t_first_text"] = self.clock.now_ms()
-            await state["session"].send_text(phrase)
-
-        attempts = 0
+        tokens_done = False
+        attempt = 0
         while True:
+            provider = self.profiles.tts()
+            session: TTSSession | None = None
+            reader: asyncio.Task[None] | None = None
+            timing: dict[str, float] = {}
             try:
-                if state["session"] is None:
-                    await open_session()
-                    for phrase in sent:  # replay after a fallback
-                        await state["session"].send_text(phrase)
-                if attempts == 0:
-                    async for token in _tokens(text):
+                session = await provider.open()
+                reader = asyncio.ensure_future(
+                    self._read_tts(session, pb, timing, collected if cache else None)
+                )
+                for phrase in sent:
+                    await self._send_phrase(session, phrase, timing)
+                if not tokens_done:
+                    async for token in tokens:
                         for phrase in chunker.push(token):
-                            await send(phrase)
-                    for phrase in chunker.flush():
-                        await send(phrase)
-                await state["session"].end_input()
-                await state["reader"]
-                break
-            except asyncio.CancelledError:
-                if state["session"] is not None:
-                    await state["session"].cancel()
-                raise
-            except Exception as exc:
-                self.profiles.report_error("tts", exc)
-                if state["session"] is not None:
-                    await state["session"].cancel()
-                if pb.started or attempts >= 1:
-                    raise
-                attempts += 1
-                state.update(session=None, t_first_text=None, first_audio=False)
-                if not self.profiles.current or attempts > 1:
-                    raise
-                if chunker is not None and attempts == 1:
+                            sent.append(phrase)
+                            await self._send_phrase(session, phrase, timing)
                     for phrase in chunker.flush():
                         sent.append(phrase)
-        if cache and collected and not pb.stopped and isinstance(text, str):
-            clip = _join(collected)
-            self.clips.put(state["voice_key"], text, clip)  # type: ignore[union-attr]
+                        await self._send_phrase(session, phrase, timing)
+                    tokens_done = True
+                await session.end_input()
+                await reader
+                break
+            except asyncio.CancelledError:
+                await _cancel_tts(session, reader)
+                raise
+            except Exception as exc:
+                await _cancel_tts(session, reader)
+                self.profiles.report_error("tts", exc)
+                if pb.started or attempt >= 1:
+                    raise
+                attempt += 1
+        if cache and collected and not pb.stopped:
+            assert self.clips is not None and isinstance(text, str)
+            self.clips.put(provider.voice_key, text, _join(collected))
+
+    async def _send_phrase(
+        self, session: TTSSession, phrase: str, timing: dict[str, float]
+    ) -> None:
+        timing.setdefault("first_text", self.clock.now_ms())
+        await session.send_text(phrase)
+
+    async def _read_tts(
+        self,
+        session: TTSSession,
+        pb: PlaybackQueue,
+        timing: dict[str, float],
+        collected: list[TTSChunk] | None,
+    ) -> None:
+        async for chunk in session:
+            if len(chunk.audio) and "first_audio" not in timing:
+                timing["first_audio"] = self.clock.now_ms()
+                if "first_text" in timing:
+                    elapsed = timing["first_audio"] - timing["first_text"]
+                    self.profiles.report_latency("tts", elapsed)
+            pb.enqueue(chunk)
+            if collected is not None:
+                collected.append(chunk)
 
     async def _prewarm_clips(self) -> None:
         try:
@@ -639,6 +638,19 @@ async def _tokens(text: AsyncIterator[str] | str) -> AsyncIterator[str]:
         return
     async for tok in text:
         yield tok
+
+
+async def _cancel_tts(
+    session: TTSSession | None, reader: asyncio.Task[None] | None
+) -> None:
+    if reader is not None:
+        reader.cancel()
+        await asyncio.gather(reader, return_exceptions=True)
+    if session is not None:
+        try:
+            await session.cancel()
+        except Exception:
+            logger.debug("TTS cancel failed", exc_info=True)
 
 
 async def _close_iter(text: AsyncIterator[str] | str) -> None:
