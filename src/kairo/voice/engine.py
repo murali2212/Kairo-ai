@@ -466,7 +466,7 @@ class KairoVoice:
         try:
             await play
         finally:
-            if not play.done():  # our task was cancelled: silence now
+            if not play.done() or play.cancelled():  # we were cancelled: silence now
                 pb.stop()
                 play.cancel()
             feeder.cancel()
