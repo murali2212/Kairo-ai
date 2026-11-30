@@ -69,6 +69,10 @@ def fake_packages(monkeypatch):  # type: ignore[no-untyped-def]
         "kairo.skillpack": skill_mod,
     }.items():
         monkeypatch.setitem(sys.modules, name, mod)
+    # Hide the real subsystems this fixture does not fake, so the fallback paths
+    # stay under test as real packages get merged in (None makes import fail).
+    for name in ("kairo.guardian", "kairo.models", "kairo.voice", "kairo.extend"):
+        monkeypatch.setitem(sys.modules, name, None)
     monkeypatch.setattr(daemon, "_logged_missing", set())
     return seen
 
@@ -84,6 +88,14 @@ def test_build_with_optional_subsystems(fake_packages) -> None:  # type: ignore[
     assert isinstance(k.guardian, ConservativeGuardian)
     assert isinstance(k.hub, EchoModelHub)
     assert {"apps.open", "overlay.draw"} <= set(k.registry.available())
+
+
+def test_build_uses_real_guardian_when_installed() -> None:
+    from kairo.guardian import Guardian
+
+    k = build_kairo(fake=True, config={"ipc": False})
+    assert k.status["guardian"].status == "real"
+    assert isinstance(k.guardian, Guardian)
 
 
 def test_build_real_mode_without_models_uses_null_hub(monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
