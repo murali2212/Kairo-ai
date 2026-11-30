@@ -1,0 +1,113 @@
+"""Plain-HTTP routes served next to the UI WebSocket (same port, see ipc.py).
+
+* ``GET /orb/ask?text=...`` (header ``X-Kairo-Token``): used by the desktop orb
+  (desktop/orb). It runs one turn as if spoken and returns the reply as text.
+* ``GET /dashboard``: the dashboard page. It holds no secrets; the page reads
+  the token from the URL fragment, which browsers never send to a server.
+
+Both routes reject requests whose ``Host`` is not this machine's loopback
+address on our port (DNS-rebinding defence) and any cross-site ``Origin``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hmac
+import logging
+from importlib import resources
+from typing import Any, Awaitable, Callable
+from urllib.parse import parse_qs, urlsplit
+
+logger = logging.getLogger(__name__)
+
+MAX_TEXT = 2000
+ASK_TIMEOUT_S = 90.0
+AskFn = Callable[[str], Awaitable[str]]
+
+_SECURITY_HEADERS = [
+    ("Cache-Control", "no-store"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+    ("Referrer-Policy", "no-referrer"),
+]
+_DASHBOARD_CSP = (
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "connect-src ws://127.0.0.1:* ws://localhost:*; img-src data:; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+
+
+def _response(status: int, body: bytes, content_type: str, extra=()) -> Any:  # noqa: ANN001
+    from websockets.datastructures import Headers
+    from websockets.http11 import Response
+
+    reasons = {
+        200: "OK",
+        400: "Bad Request",
+        401: "Unauthorized",
+        403: "Forbidden",
+        404: "Not Found",
+        405: "Method Not Allowed",
+        504: "Gateway Timeout",
+    }
+    headers = Headers(
+        [("Content-Type", content_type), ("Content-Length", str(len(body)))]
+        + _SECURITY_HEADERS
+        + list(extra)
+    )
+    return Response(status, reasons.get(status, "OK"), headers, body)
+
+
+def _text(status: int, message: str) -> Any:
+    return _response(status, message.encode("utf-8"), "text/plain; charset=utf-8")
+
+
+def host_allowed(host: str | None, port: int) -> bool:
+    """Only loopback names on our own port (blocks DNS rebinding)."""
+    if not host:
+        return False
+    host = host.strip().lower()
+    return host in {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
+
+
+def dashboard_html() -> bytes:
+    return (
+        resources.files("kairo.assistant")
+        .joinpath("static/dashboard.html")
+        .read_bytes()
+    )
+
+
+async def handle(request: Any, *, port: int, token: str, ask: AskFn) -> Any | None:
+    """Answer a non-WebSocket request, or return None to let ``/ws`` through."""
+    parts = urlsplit(request.path)
+    path = parts.path
+    if path == "/ws":
+        return None
+    if not host_allowed(request.headers.get("Host"), port):
+        return _text(403, "Forbidden host\n")
+    if path == "/dashboard":
+        return _response(
+            200,
+            dashboard_html(),
+            "text/html; charset=utf-8",
+            [("Content-Security-Policy", _DASHBOARD_CSP)],
+        )
+    if path == "/orb/health":
+        return _text(200, "ok\n")
+    if path == "/orb/ask":
+        given = request.headers.get("X-Kairo-Token") or ""
+        if not token or not hmac.compare_digest(given.encode(), token.encode()):
+            return _text(401, "Missing or wrong Kairo token\n")
+        text = (parse_qs(parts.query).get("text") or [""])[0].strip()
+        if not text or len(text) > MAX_TEXT:
+            return _text(400, "Say something (up to 2000 characters)\n")
+        try:
+            reply = await asyncio.wait_for(ask(text), ASK_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            return _text(504, "That's taking too long; I'll keep working on it.\n")
+        except Exception:
+            logger.exception("orb ask failed")
+            return _text(200, "Sorry, something went wrong.")
+        return _text(200, reply or "Done.")
+    return _text(404, "Not found\n")

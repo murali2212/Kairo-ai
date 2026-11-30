@@ -35,8 +35,26 @@ jobs:
         with:
           enable-cache: true
 
+      - name: Build the desktop orb (built-in .NET Framework compiler)
+        shell: cmd
+        run: |
+          call "%GITHUB_WORKSPACE%\desktop\orb\build.cmd" > "%RUNNER_TEMP%\orb-build.log" 2>&1
+          type "%RUNNER_TEMP%\orb-build.log"
+          if not exist "%GITHUB_WORKSPACE%\desktop\orb\OrbPopup.exe" (
+            python -c "import os;p=os.environ['RUNNER_TEMP']+'/orb-build.log';e=[l.strip() for l in open(p,errors='replace') if 'error' in l.lower()];[print('::error title=orb build::'+l) for l in e[:9]]"
+            exit /b 1
+          )
+
+      - name: Upload the orb
+        uses: actions/upload-artifact@v7
+        with:
+          name: kairo-orb
+          path: |
+            desktop/orb/OrbPopup.exe
+            desktop/orb/OrbSettings.txt
+
       - name: Install dependencies (with Windows control extras)
-        run: uv sync --extra dev --extra server --extra windows
+        run: uv sync --extra dev --extra server --extra windows --extra assistant
 
       - name: Kairo assistant tests (including windows_only live tests)
         shell: bash
