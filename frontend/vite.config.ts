@@ -57,6 +57,9 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
+            // Shared transpiler helpers (e.g. class-field defineProperty) must not
+            // land in the recharts chunk, or the orb/overlay pages would load it.
+            { name: 'helpers', test: /@oxc-project\+runtime/, priority: 100 },
             { name: 'react', test: /node_modules[\\/](react|react-dom)[\\/]/ },
             {
               name: 'markdown',
