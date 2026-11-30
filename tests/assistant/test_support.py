@@ -247,6 +247,7 @@ def test_redacting_filter_and_json_formatter() -> None:
 def test_setup_logging_installs_filter_once() -> None:
     root = logging.getLogger()
     saved = list(root.handlers)
+    saved_level = logging.getLogger("kairo.assistant").level
     try:
         for h in list(root.handlers):
             root.removeHandler(h)
@@ -263,6 +264,7 @@ def test_setup_logging_installs_filter_once() -> None:
             root.removeHandler(h)
         for h in saved:
             root.addHandler(h)
+        logging.getLogger("kairo.assistant").setLevel(saved_level)
 
 
 def test_tracer_percentiles() -> None:

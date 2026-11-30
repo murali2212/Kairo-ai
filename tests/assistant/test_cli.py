@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import socket
 
 import pytest
@@ -11,6 +12,27 @@ from click.testing import CliRunner
 from kairo.assistant.daemon import AssistantConfig, build_kairo
 from kairo.cli import cli
 from kairo.cli.assistant_cmd import _send
+
+
+@pytest.fixture(autouse=True)
+def _restore_logging():  # type: ignore[no-untyped-def]
+    """The CLI reconfigures global loggers; undo it so other tests are unaffected."""
+    names = ("kairo", "kairo.assistant", "kairo.assistant.ipc.ws")
+    saved = {
+        n: (logging.getLogger(n).level, list(logging.getLogger(n).handlers))
+        for n in names
+    }
+    root = logging.getLogger()
+    root_handlers = list(root.handlers)
+    root_filters = {h: list(h.filters) for h in root_handlers}
+    yield
+    for n, (level, handlers) in saved.items():
+        lg = logging.getLogger(n)
+        lg.setLevel(level)
+        lg.handlers[:] = handlers
+    root.handlers[:] = root_handlers
+    for h, filters in root_filters.items():
+        h.filters[:] = filters
 
 
 def _free_port() -> int:
