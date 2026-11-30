@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from kairo.assistant.contracts import RiskLevel
-from kairo.guardian.shell_handlers import decode_encoded_command
+from kairo.guardian.shell_exec import decode_encoded_command
 from kairo.guardian.shell_parse import command_name, parse
 from kairo.guardian.shell_risk import MAX_COMMAND_CHARS, analyze_shell
 from kairo.guardian.ui_risk import label_texts, risky_hotkey, risky_label, url_risk
