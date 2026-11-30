@@ -262,7 +262,8 @@ class Topic(str, Enum):
     FINAL = "voice.final"
     SPEAKING_START = "voice.speaking_start"
     SPEAKING_END = "voice.speaking_end"
-    BARGE_IN = "voice.barge_in"
+    BARGE_IN = "voice.barge_in"  # payload {"heard": str}: the words actually played
+    VOICE_LEVEL = "voice.level"  # payload {"level": 0..1}, <= 30 Hz
     # thinking / acting
     ROUTED = "brain.routed"
     TOKEN = "brain.token"
