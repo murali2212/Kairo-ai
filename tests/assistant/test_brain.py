@@ -380,7 +380,7 @@ async def test_barge_in_trims_history_to_heard_text() -> None:
 
 
 async def test_new_turn_supersedes_old_and_stop_words_cancel() -> None:
-    hub = ScriptedHub([[tok("a")] * 200 + [ChatEvent("done")]], delay=0.01)
+    hub = ScriptedHub([[tok("a")] * 200 + [ChatEvent("done")]], delay=0.05)
     k, _ = stack(hub=hub)
     await started(k)
     first = k.turns.submit("talk forever")
@@ -581,7 +581,7 @@ async def test_cancel_wins_even_when_voice_swallows_cancellation() -> None:
 
 
 async def test_stop_cancels_streaming_answer_when_voice_swallows() -> None:
-    hub = ScriptedHub([[tok("word ")] * 500 + [ChatEvent("done")]], delay=0.005)
+    hub = ScriptedHub([[tok("word ")] * 500 + [ChatEvent("done")]], delay=0.05)
     voice = SwallowingVoice(long_replies=False)
     k, _ = stack(hub=hub, voice=voice)
     await started(k)
