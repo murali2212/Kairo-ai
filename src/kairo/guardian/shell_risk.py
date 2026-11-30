@@ -150,7 +150,7 @@ def _analyze_uncached(
         level = RiskLevel.L3
     else:
         level = RiskLevel.L2
-    reasons = acc.l3 or acc.l2 or (["read-only command"] if acc.ro else [])
+    reasons = acc.l3 or acc.l2 or ["read-only command" if acc.ro else "changes state"]
     return ShellVerdict(level, acc.ro and not acc.l3, reasons, acc.paths, acc.segments)
 
 
@@ -208,6 +208,7 @@ def _command(
     for target in cmd.redirects:
         if target.casefold() not in ("$null", "nul", "null", "/dev/null"):
             _touch(acc, target, cwd, "writes")
+            acc.mid(f"writes output to a file ({_show(target)})")
     for method in cmd.methods:
         _method(acc, method, cmd)
     for typ, member in cmd.statics:

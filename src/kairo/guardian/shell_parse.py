@@ -235,7 +235,7 @@ class _Lexer:
                 self.i += 1
                 end_cmd(False)
                 return
-            nxt = s[self.i + 1] if self.i + 1 < n else ""
+            nxt = s[self.i + 1] if self.i + 1 < n else "\0"
             if c in _WS:
                 self.i += 1
                 end_word()
