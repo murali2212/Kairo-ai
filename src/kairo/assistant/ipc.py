@@ -27,8 +27,9 @@ import secrets
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Mapping, Protocol
 
+from kairo.assistant import web
 from kairo.assistant.bus import EventBus
-from kairo.assistant.contracts import Topic
+from kairo.assistant.contracts import Origin, Topic
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +109,8 @@ class IPCBackend(Protocol):
     async def cancel(self) -> None: ...
 
     async def panic(self) -> None: ...
+
+    async def ask(self, text: str, *, origin: Origin = Origin.TEXT) -> Any: ...
 
     async def resume(self) -> None: ...
 
@@ -206,14 +209,22 @@ class IPCServer:
             await self._server.wait_closed()
             self._server = None
 
-    def _process_request(self, connection: Any, request: Any) -> Any:
+    async def _process_request(self, connection: Any, request: Any) -> Any:
         origin = request.headers.get("Origin")
         if not origin_allowed(origin):
             logger.warning("rejected UI connection from origin %r", origin)
             return connection.respond(403, "Forbidden origin\n")
-        if request.path.split("?", 1)[0] != "/ws":
-            return connection.respond(404, "Not found\n")
-        return None
+        # /ws continues to the WebSocket handshake; other paths are plain HTTP
+        # (the desktop orb's /orb/ask and the /dashboard page).
+        return await web.handle(
+            request, port=self.port, token=self.token or "", ask=self._ask_voice
+        )
+
+    async def _ask_voice(self, text: str) -> str:
+        """One turn from the desktop orb (Windows speech, so not voice-verified)."""
+        self.bus.publish(Topic.FINAL, {"text": text, "turn_id": "", "source": "orb"})
+        outcome = await self.backend.ask(text, origin=Origin.VOICE)
+        return str(getattr(outcome, "reply", "") or "")
 
     # ------------------------------------------------------------ connection
     async def _handle(self, ws: Any) -> None:
