@@ -179,6 +179,9 @@ class IPCServer:
         from websockets.asyncio.server import serve
 
         self.token, self.token_path = write_token(self.config_dir)
+        ws_logger = logging.getLogger("kairo.assistant.ipc.ws")
+        if ws_logger.level == logging.NOTSET:
+            ws_logger.setLevel(logging.WARNING)  # no per-connection chatter
         self._server = await serve(
             self._handle,
             self.host,
@@ -187,7 +190,7 @@ class IPCServer:
             ping_interval=self.ping_interval_s,
             ping_timeout=self.ping_interval_s,
             max_size=1 << 20,
-            logger=logging.getLogger("kairo.assistant.ipc.ws"),
+            logger=ws_logger,
         )
         sock = next(iter(self._server.sockets))
         self.port = sock.getsockname()[1]
