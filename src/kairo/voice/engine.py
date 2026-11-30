@@ -26,7 +26,6 @@ from kairo.voice.aec import EchoCanceller, NullEchoCanceller
 from kairo.voice.audio.frames import AudioFrame, level_from_rms
 from kairo.voice.audio.io import AudioSink, AudioSource
 from kairo.voice.barge_in import BargeDecision, BargeInTracker
-from kairo.voice.chunker import PhraseChunker
 from kairo.voice.clips import ClipCache, is_cacheable
 from kairo.voice.clock import Clock
 from kairo.voice.config import VoiceConfig
@@ -37,7 +36,8 @@ from kairo.voice.listen_turn import ListenTurn
 from kairo.voice.playback import PlaybackQueue
 from kairo.voice.profiles import ProfileManager
 from kairo.voice.stt.base import STTSession
-from kairo.voice.tts.base import TTSChunk, TTSSession
+from kairo.voice.synth import PhraseSynthesizer
+from kairo.voice.tts.base import TTSChunk
 from kairo.voice.turn import SmartTurnModel, TurnDetector, TurnSignal
 from kairo.voice.vad import VAD
 from kairo.voice.voice_id import SpeakerVerifier
@@ -110,6 +110,7 @@ class KairoVoice:
         self._last_eos_ms: float | None = None
         self._dictation_future: asyncio.Future[str] | None = None
         self._speculated: set[str] = set()
+        self._synth = PhraseSynthesizer(profiles, clock, clips, config.common_clips)
         self.heard_text = ""
         self.last_transcript: Transcript | None = None
         self.running = False
@@ -507,7 +508,7 @@ class KairoVoice:
                 if clip is not None:
                     pb.enqueue(clip)
                     return
-            await self._synthesize(pb, text)
+            await self._synth.run(pb, text)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -519,85 +520,6 @@ class KairoVoice:
         if self.clips is None or not is_cacheable(text, self.cfg.common_clips):
             return None
         return self.clips.get(self.profiles.tts().voice_key, text)
-
-    async def _synthesize(
-        self, pb: PlaybackQueue, text: AsyncIterator[str] | str
-    ) -> None:
-        """Chunk the text stream into phrases and stream them through TTS.
-
-        If the provider fails before any audio played, the profile manager is
-        told and the phrases are replayed once on the (possibly new) provider.
-        """
-        chunker = PhraseChunker()
-        tokens = _tokens(text)
-        sent: list[str] = []
-        cache = (
-            isinstance(text, str)
-            and self.clips is not None
-            and is_cacheable(text, self.cfg.common_clips)
-        )
-        collected: list[TTSChunk] = []
-        tokens_done = False
-        attempt = 0
-        while True:
-            provider = self.profiles.tts()
-            session: TTSSession | None = None
-            reader: asyncio.Task[None] | None = None
-            timing: dict[str, float] = {}
-            try:
-                session = await provider.open()
-                reader = asyncio.ensure_future(
-                    self._read_tts(session, pb, timing, collected if cache else None)
-                )
-                for phrase in sent:
-                    await self._send_phrase(session, phrase, timing)
-                if not tokens_done:
-                    async for token in tokens:
-                        for phrase in chunker.push(token):
-                            sent.append(phrase)
-                            await self._send_phrase(session, phrase, timing)
-                    for phrase in chunker.flush():
-                        sent.append(phrase)
-                        await self._send_phrase(session, phrase, timing)
-                    tokens_done = True
-                await session.end_input()
-                await reader
-                break
-            except asyncio.CancelledError:
-                await _cancel_tts(session, reader)
-                raise
-            except Exception as exc:
-                await _cancel_tts(session, reader)
-                self.profiles.report_error("tts", exc)
-                if pb.started or attempt >= 1:
-                    raise
-                attempt += 1
-        if cache and collected and not pb.stopped:
-            assert self.clips is not None and isinstance(text, str)
-            self.clips.put(provider.voice_key, text, _join(collected))
-
-    async def _send_phrase(
-        self, session: TTSSession, phrase: str, timing: dict[str, float]
-    ) -> None:
-        timing.setdefault("first_text", self.clock.now_ms())
-        await session.send_text(phrase)
-
-    async def _read_tts(
-        self,
-        session: TTSSession,
-        pb: PlaybackQueue,
-        timing: dict[str, float],
-        collected: list[TTSChunk] | None,
-    ) -> None:
-        async for chunk in session:
-            if len(chunk.audio) and "first_audio" not in timing:
-                timing["first_audio"] = self.clock.now_ms()
-                if "first_text" in timing:
-                    elapsed = timing["first_audio"] - timing["first_text"]
-                    self.profiles.report_latency("tts", elapsed)
-            pb.enqueue(chunk)
-            if collected is not None:
-                collected.append(chunk)
 
     async def _prewarm_clips(self) -> None:
         try:
@@ -631,27 +553,6 @@ async def _guard(aw: Any) -> None:
         logger.exception("voice callback failed")
 
 
-async def _tokens(text: AsyncIterator[str] | str) -> AsyncIterator[str]:
-    if isinstance(text, str):
-        yield text
-        return
-    async for tok in text:
-        yield tok
-
-
-async def _cancel_tts(
-    session: TTSSession | None, reader: asyncio.Task[None] | None
-) -> None:
-    if reader is not None:
-        reader.cancel()
-        await asyncio.gather(reader, return_exceptions=True)
-    if session is not None:
-        try:
-            await session.cancel()
-        except Exception:
-            logger.debug("TTS cancel failed", exc_info=True)
-
-
 async def _close_iter(text: AsyncIterator[str] | str) -> None:
     aclose = getattr(text, "aclose", None)
     if aclose is not None:
@@ -659,15 +560,6 @@ async def _close_iter(text: AsyncIterator[str] | str) -> None:
             await aclose()
         except Exception:
             logger.debug("closing text stream failed", exc_info=True)
-
-
-def _join(chunks: list[TTSChunk]) -> TTSChunk:
-    import numpy as np
-
-    rate = chunks[0].sample_rate
-    audio = np.concatenate([c.audio for c in chunks])
-    words = tuple(w for c in chunks for w in c.words)
-    return TTSChunk(audio, rate, words)
 
 
 __all__ = ["KairoVoice"]
