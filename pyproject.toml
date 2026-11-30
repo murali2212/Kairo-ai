@@ -64,6 +64,7 @@ dev = [
     "respx>=0.22",
     "ruff>=0.4",
     "pre-commit>=3.0",
+    "hypothesis>=6.100",
 ]
 inference-mlx = ["mlx-lm>=0.31.1; sys_platform == 'darwin'"]
 # 0.32 fixes the 0.31 security advisories while retaining the PyTorch 2.13 stack.
@@ -291,6 +292,9 @@ markers = [
     "hub: downloads real datasets from the HuggingFace Hub at runtime; excluded from the default CI lane (run with -m hub)",
     "live_external: requires HERMES_AGENT_PATH and OPENCLAW_PATH; spawns real foreign-framework subprocesses",
     "modal: requires Modal token + network; runs real swebench harness on Modal",
+    "windows_only: needs a real Windows desktop session (runs on windows-latest CI and the owner's laptop)",
+    "needs_gpu: needs a local GPU (run on the owner's laptop)",
+    "needs_mic: needs a real microphone/speaker (run on the owner's laptop)",
 ]
 
 [tool.ruff]
@@ -301,6 +305,10 @@ src = ["src", "tests"]
 select = ["E", "F", "I", "W"]
 
 [tool.ruff.lint.per-file-ignores]
+# Kairo shared contracts: the tool catalog and protocol docs are data tables.
+"src/kairo/assistant/contracts.py" = ["E501"]
+"src/kairo/assistant/interfaces.py" = ["E501"]
+"tests/assistant/test_contracts.py" = ["E501"]
 "src/kairo/evals/datasets/*.py" = ["E501"]
 "src/kairo/evals/scorers/*.py" = ["E501"]
 # hybrid/ is research code with long prompt strings and paradigm-specific

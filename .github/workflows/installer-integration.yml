@@ -1,0 +1,120 @@
+name: Installer integration
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/install/**'
+      - 'src/kairo/cli/**'
+      - 'tests/install/**'
+      - '.github/workflows/installer-integration.yml'
+  schedule:
+    - cron: '0 6 * * *'
+
+jobs:
+  container-matrix:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - fedora:40
+
+    container: ${{ matrix.image }}
+
+    steps:
+      - name: Install prereqs (Ubuntu/Debian)
+        if: contains(matrix.image, 'ubuntu') || contains(matrix.image, 'debian')
+        run: |
+          apt-get update
+          apt-get install -y curl git python3 sudo
+
+      - name: Install prereqs (Fedora)
+        if: contains(matrix.image, 'fedora')
+        run: |
+          dnf install -y curl git python3 sudo
+
+      - name: Create non-root user
+        run: useradd -m -s /bin/bash testuser
+
+      - uses: actions/checkout@v7
+        with:
+          path: kairo-src
+
+      - name: Install Ollama mock
+        run: install -m 755 "$GITHUB_WORKSPACE/kairo-src/tests/install/bash/stubs/ollama-mock" /usr/local/bin/ollama
+
+      - name: Run installer
+        run: |
+          chown -R testuser:testuser /home/testuser "$GITHUB_WORKSPACE/kairo-src"
+          su testuser -c '
+            export KAIRO_REPO_URL=file://'"$GITHUB_WORKSPACE"'/kairo-src
+            cd '"$GITHUB_WORKSPACE"'/kairo-src
+            bash scripts/install/install.sh --no-bg-orchestrator
+          '
+
+      - name: Verify install state
+        run: |
+          su testuser -c '
+            test -d ~/.kairo/src
+            test -d ~/.kairo/.venv
+            test -f ~/.kairo/config.toml
+            test -f ~/.kairo/.state/install-state.json
+            test -L ~/.local/bin/kairo
+          '
+
+      - name: Verify kairo --version
+        run: su testuser -c '~/.local/bin/kairo --version'
+
+      - name: Verify kairo doctor exits 0
+        run: su testuser -c '~/.local/bin/kairo doctor'
+
+      - name: Verify uninstall is clean
+        run: |
+          su testuser -c '
+            ~/.local/bin/kairo-uninstall --yes
+            test ! -d ~/.kairo
+            test ! -L ~/.local/bin/kairo
+          '
+
+  macos:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS 14 runners retired on November 2, 2026. Keep coverage of
+        # both Intel and Apple Silicon on supported macOS 15 images.
+        os: [macos-15-intel, macos-15]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Ollama mock
+        run: sudo install -m 755 tests/install/bash/stubs/ollama-mock /usr/local/bin/ollama
+
+      - name: Run installer
+        run: |
+          export KAIRO_REPO_URL=file://$(pwd)
+          bash scripts/install/install.sh --no-bg-orchestrator
+
+      - name: Verify install state
+        run: |
+          test -d ~/.kairo/src
+          test -d ~/.kairo/.venv
+          test -f ~/.kairo/config.toml
+          test -L ~/.local/bin/kairo
+
+      - name: Verify kairo --version
+        run: ~/.local/bin/kairo --version
+
+      - name: Verify kairo doctor exits 0
+        run: ~/.local/bin/kairo doctor
+
+      - name: Verify uninstall is clean
+        run: |
+          ~/.local/bin/kairo-uninstall --yes
+          test ! -d ~/.kairo
+          test ! -L ~/.local/bin/kairo

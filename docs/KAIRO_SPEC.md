@@ -459,6 +459,16 @@ Tech: Tauri 2 + React + TypeScript + Tailwind; WebView2 (built into Windows 10/1
 - Logs in `%LOCALAPPDATA%\Kairo\logs` with secrets stripped.
 - **No external analytics by default.** Opt-in only, never sends words, audio, files or screen.
 
+### 6.14 Owner requirements added in v1.1
+| Requirement | Design |
+|---|---|
+| **Orb, not a dashboard** | Calling Kairo shows only the small orb (Murali's globe design, supplied as HTML and hosted by `OrbView`). The dashboard is hidden until the orb is **double-clicked** or the owner says "open dashboard". See `docs/ui-protocol.md`. |
+| **Switch models by voice** | "Switch to local", "use Claude for hard tasks", "go back to cloud", "change my OpenAI key". Reflex parses these with no AI and calls `models.switch` / `models.use_local` / `models.use_cloud` / `keys.request`. Keys are never spoken or shown; the dashboard opens a secure entry box. |
+| **"Install this repo and use it"** | `kairo.extend`: inspect a GitHub repo without running its code, explain what it is, build an install plan (Python/Node/MCP server/skills/CLI), ask for confirmation (L2), install it into an isolated folder, and register it as tools, skills or an MCP server so Kairo can use it right away. Every install can be listed and removed. |
+| **Skills for everything** | Bundled first-party skills (`skills/`, agentskills.io SKILL.md format) for video editing, captions, social media management, content creation, thumbnails, web research and resource gathering, screen teaching with drawings, diagrams and charts, documents, Windows power use, coding delegation, data analysis, email and calendar, meetings, shopping research and more, plus a license-checked catalog of external skills (OpenClaw, Hermes, Anthropic and others). Kairo picks relevant skills per request and injects only those. |
+| **Guide me / draw it** | "I don't know how", "guide me", "show me" route to SHOW: Eyes finds the target and the overlay draws arrows, circles, highlights, step callouts, charts and diagrams on screen (see 6.6). |
+| **God's Eye view** (planned) | Reserved for a later phase: a live, whole-system view of everything Kairo knows and does (screens, tasks, agents, devices, timeline). The event bus and UI protocol already carry the data it needs. |
+
 ---
 
 ## 7. Tech stack

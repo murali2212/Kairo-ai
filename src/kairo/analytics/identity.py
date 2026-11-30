@@ -45,5 +45,9 @@ def reset_anon_id(path: Path | str) -> str:
 
 
 def is_analytics_enabled(cfg: AnalyticsConfig) -> bool:
-    """Return True if analytics is enabled in config."""
-    return cfg.enabled
+    """Return True if analytics is enabled *and* a destination is configured.
+
+    Kairo ships with no analytics endpoint, so analytics stay off unless the
+    owner explicitly configures both a host and a project key.
+    """
+    return bool(cfg.enabled and cfg.key and cfg.host)

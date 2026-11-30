@@ -18,7 +18,16 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from enum import Enum, IntEnum
-from typing import Any, Awaitable, Callable, Mapping, Optional, Protocol, Sequence, runtime_checkable
+from typing import (
+    Any,
+    Awaitable,
+    Callable,
+    Mapping,
+    Optional,
+    Protocol,
+    Sequence,
+    runtime_checkable,
+)
 
 # ---------------------------------------------------------------------------
 # Risk and origin
@@ -98,6 +107,13 @@ class Action:
     speaker_verified: bool = False  # owner's voice confirmed for this turn
     request_id: str = field(default_factory=lambda: new_id("req_"))
     action_id: str = field(default_factory=lambda: new_id("act_"))
+
+
+UNDO_ARG = "_undo"
+"""Undo convention: to reverse an action whose result carried ``UndoToken(tool, data)``,
+the executor calls the provider that owns ``tool`` with
+``Action(tool=token.tool, args={UNDO_ARG: token.data})``. Providers must recognise
+this argument and perform the reversal instead of the forward action."""
 
 
 @dataclass(slots=True)
@@ -288,99 +304,343 @@ EventHandler = Callable[[str, Mapping[str, Any]], Awaitable[None] | None]
 L0, L1, L2, L3 = RiskLevel.L0, RiskLevel.L1, RiskLevel.L2, RiskLevel.L3
 
 
-def _s(name: str, desc: str, risk: RiskLevel, params: Mapping[str, str] | None = None, *,
-       replayable: bool = False, undoable: bool = False, reads_context: bool = False) -> ActionSpec:
-    return ActionSpec(name, desc, risk, dict(params or {}), replayable, undoable, reads_context)
+def _s(
+    name: str,
+    desc: str,
+    risk: RiskLevel,
+    params: Mapping[str, str] | None = None,
+    *,
+    replayable: bool = False,
+    undoable: bool = False,
+    reads_context: bool = False,
+) -> ActionSpec:
+    return ActionSpec(
+        name, desc, risk, dict(params or {}), replayable, undoable, reads_context
+    )
 
 
-TOOL_CATALOG: dict[str, ActionSpec] = {s.name: s for s in [
-    # apps
-    _s("apps.open", "Launch or focus an installed app", L1, {"name": "app name"}, replayable=True, undoable=True),
-    _s("apps.close", "Close an app gracefully", L1, {"name": "app name"}, replayable=True),
-    _s("apps.list", "List running apps", L0),
-    # windows
-    _s("windows.place", "Move/resize a window: left, right, top, bottom, full, center, or rect; optional monitor",
-       L1, {"app": "app name or 'active'", "position": "left|right|top|bottom|full|center|left-third|...",
-            "monitor": "optional: laptop|external|1|2"}, replayable=True, undoable=True),
-    _s("windows.layout", "Place several windows at once", L1, {"items": "list of {app, position, monitor}"},
-       replayable=True, undoable=True),
-    _s("windows.minimize", "Minimize a window", L1, {"app": "app name or 'active'"}, replayable=True, undoable=True),
-    _s("windows.maximize", "Maximize a window", L1, {"app": "app name or 'active'"}, replayable=True, undoable=True),
-    _s("windows.show_desktop", "Show the desktop", L1, replayable=True, undoable=True),
-    _s("windows.list", "List open windows", L0),
-    # web / files
-    _s("web.open", "Open a URL or known site in the default browser", L1, {"url": "url or site name"}, replayable=True),
-    _s("web.search", "Search the web and return results", L0, {"query": "text"}),
-    _s("files.open_folder", "Open a known or named folder in Explorer", L1, {"name": "Downloads|Documents|path"},
-       replayable=True),
-    _s("files.search", "Find files by name or content", L0, {"query": "text", "folder": "optional"}),
-    _s("files.open", "Open a file with its default app", L1, {"path": "path"}),
-    _s("files.move", "Move or rename a file", L1, {"src": "path", "dest": "path"}, undoable=True),
-    _s("files.copy", "Copy a file", L1, {"src": "path", "dest": "path"}, undoable=True),
-    _s("files.write", "Create or overwrite a text file", L1, {"path": "path", "text": "content"}, undoable=True),
-    _s("files.delete", "Send files to the Recycle Bin", L2, {"paths": "list of paths"}, undoable=True),
-    # media
-    _s("media.control", "Play, pause, next, previous", L1, {"command": "play|pause|toggle|next|previous"},
-       replayable=True),
-    _s("media.play", "Find and play a song/video/playlist", L1, {"query": "text", "service": "spotify|youtube|auto"},
-       replayable=True),
-    _s("media.now_playing", "What is playing now", L0),
-    # system
-    _s("system.volume", "Set/raise/lower/mute volume", L1, {"level": "0-100", "delta": "+/-N", "mute": "bool"},
-       replayable=True, undoable=True),
-    _s("system.brightness", "Set/raise/lower screen brightness", L1, {"level": "0-100", "delta": "+/-N"},
-       replayable=True, undoable=True),
-    _s("system.toggle", "Turn a setting on/off", L1,
-       {"setting": "wifi|bluetooth|dark_mode|night_light|focus|airplane", "state": "on|off|toggle"},
-       replayable=True, undoable=True),
-    _s("system.power", "Lock, sleep, sign out, restart, shut down", L2, {"action": "lock|sleep|signout|restart|shutdown"}),
-    _s("system.lock", "Lock the PC", L1, replayable=True),
-    _s("system.screenshot", "Take a screenshot to a file / clipboard", L1, {"target": "screen|window|region"},
-       replayable=True),
-    _s("system.info", "Battery, time, date, CPU, memory, disk, network", L0, {"what": "battery|time|date|..."}),
-    _s("clipboard.read", "Read the clipboard", L0),
-    _s("clipboard.write", "Write text to the clipboard", L1, {"text": "content"}, undoable=True),
-    _s("input.type", "Type text into the focused field", L1, {"text": "content"}, replayable=True),
-    _s("input.hotkey", "Press a keyboard shortcut", L1, {"keys": "e.g. ctrl+s"}, replayable=True),
-    _s("input.click", "Click at a screen point or UI element", L1, {"x": "px", "y": "px", "element": "uia ref"},
-       reads_context=True),
-    _s("uia.find", "Find UI elements in an app window", L0, {"app": "app", "query": "name/role"}, reads_context=True),
-    _s("uia.invoke", "Press/select/set value on a UI element", L1, {"element": "uia ref", "value": "optional"},
-       reads_context=True),
-    _s("shell.run", "Run a PowerShell command", L2, {"command": "powershell", "cwd": "optional"}),
-    _s("notify.toast", "Show a Windows notification", L1, {"title": "text", "body": "text"}),
-    _s("timer.set", "Set a timer or alarm", L1, {"seconds": "int", "label": "text"}, replayable=True),
-    # quick answers (no side effects)
-    _s("answer.math", "Evaluate arithmetic", L0, {"expression": "text"}),
-    _s("answer.convert", "Convert units", L0, {"value": "number", "from": "unit", "to": "unit"}),
-    # screen / overlay
-    _s("screen.capture", "Capture the screen or active window for the vision model", L0, {"target": "screen|window"},
-       reads_context=True),
-    _s("screen.ocr", "Read text on screen", L0, {"target": "screen|window|region"}, reads_context=True),
-    _s("overlay.draw", "Draw arrows, circles, boxes, labels, charts or diagrams on the screen", L0,
-       {"commands": "list of DrawCommand"}),
-    _s("overlay.clear", "Clear drawings from the screen", L0),
-    _s("ui.open_dashboard", "Open the Kairo dashboard", L0),
-    # models and keys
-    _s("models.switch", "Switch the model for a role (or all roles)", L1,
-       {"target": "provider:model or model name", "role": "fast|smart|vision|code|all"}, undoable=True),
-    _s("models.use_local", "Switch all roles to local models", L1, undoable=True),
-    _s("models.use_cloud", "Switch roles back to cloud models", L1, undoable=True),
-    _s("models.list", "List available models and the current roles", L0),
-    _s("keys.request", "Open a secure prompt to add/replace an API key (never spoken)", L1, {"provider": "name"}),
-    _s("keys.remove", "Delete a stored API key", L2, {"provider": "name"}),
-    # self-extension
-    _s("extend.inspect_repo", "Inspect a GitHub repo: what it is and how Kairo could use it", L0, {"url": "repo url"}),
-    _s("extend.install_repo", "Install a GitHub repo as a Kairo tool, skill, or MCP server", L2, {"url": "repo url"}),
-    _s("extend.list", "List installed extensions", L0),
-    _s("extend.remove", "Uninstall an extension", L2, {"name": "extension"}),
-    # skills
-    _s("skills.list", "List available skills", L0),
-    _s("skills.use", "Load a skill's instructions for the current task", L0, {"name": "skill"}),
-    # assistant control
-    _s("assistant.cancel", "Stop what Kairo is doing", L0),
-    _s("assistant.undo", "Undo the last action", L1),
-]}
+TOOL_CATALOG: dict[str, ActionSpec] = {
+    s.name: s
+    for s in [
+        # apps
+        _s(
+            "apps.open",
+            "Launch or focus an installed app",
+            L1,
+            {"name": "app name"},
+            replayable=True,
+            undoable=True,
+        ),
+        _s(
+            "apps.close",
+            "Close an app gracefully",
+            L1,
+            {"name": "app name"},
+            replayable=True,
+        ),
+        _s("apps.list", "List running apps", L0),
+        # windows
+        _s(
+            "windows.place",
+            "Move/resize a window: left, right, top, bottom, full, center, or rect; optional monitor",
+            L1,
+            {
+                "app": "app name or 'active'",
+                "position": "left|right|top|bottom|full|center|left-third|...",
+                "monitor": "optional: laptop|external|1|2",
+            },
+            replayable=True,
+            undoable=True,
+        ),
+        _s(
+            "windows.layout",
+            "Place several windows at once",
+            L1,
+            {"items": "list of {app, position, monitor}"},
+            replayable=True,
+            undoable=True,
+        ),
+        _s(
+            "windows.minimize",
+            "Minimize a window",
+            L1,
+            {"app": "app name or 'active'"},
+            replayable=True,
+            undoable=True,
+        ),
+        _s(
+            "windows.maximize",
+            "Maximize a window",
+            L1,
+            {"app": "app name or 'active'"},
+            replayable=True,
+            undoable=True,
+        ),
+        _s(
+            "windows.show_desktop",
+            "Show the desktop",
+            L1,
+            replayable=True,
+            undoable=True,
+        ),
+        _s("windows.list", "List open windows", L0),
+        # web / files
+        _s(
+            "web.open",
+            "Open a URL or known site in the default browser",
+            L1,
+            {"url": "url or site name"},
+            replayable=True,
+        ),
+        _s("web.search", "Search the web and return results", L0, {"query": "text"}),
+        _s(
+            "files.open_folder",
+            "Open a known or named folder in Explorer",
+            L1,
+            {"name": "Downloads|Documents|path"},
+            replayable=True,
+        ),
+        _s(
+            "files.search",
+            "Find files by name or content",
+            L0,
+            {"query": "text", "folder": "optional"},
+        ),
+        _s("files.open", "Open a file with its default app", L1, {"path": "path"}),
+        _s(
+            "files.move",
+            "Move or rename a file",
+            L1,
+            {"src": "path", "dest": "path"},
+            undoable=True,
+        ),
+        _s(
+            "files.copy",
+            "Copy a file",
+            L1,
+            {"src": "path", "dest": "path"},
+            undoable=True,
+        ),
+        _s(
+            "files.write",
+            "Create or overwrite a text file",
+            L1,
+            {"path": "path", "text": "content"},
+            undoable=True,
+        ),
+        _s(
+            "files.delete",
+            "Send files to the Recycle Bin",
+            L2,
+            {"paths": "list of paths"},
+            undoable=True,
+        ),
+        # media
+        _s(
+            "media.control",
+            "Play, pause, next, previous",
+            L1,
+            {"command": "play|pause|toggle|next|previous"},
+            replayable=True,
+        ),
+        _s(
+            "media.play",
+            "Find and play a song/video/playlist",
+            L1,
+            {"query": "text", "service": "spotify|youtube|auto"},
+            replayable=True,
+        ),
+        _s("media.now_playing", "What is playing now", L0),
+        # system
+        _s(
+            "system.volume",
+            "Set/raise/lower/mute volume",
+            L1,
+            {"level": "0-100", "delta": "+/-N", "mute": "bool"},
+            replayable=True,
+            undoable=True,
+        ),
+        _s(
+            "system.brightness",
+            "Set/raise/lower screen brightness",
+            L1,
+            {"level": "0-100", "delta": "+/-N"},
+            replayable=True,
+            undoable=True,
+        ),
+        _s(
+            "system.toggle",
+            "Turn a setting on/off",
+            L1,
+            {
+                "setting": "wifi|bluetooth|dark_mode|night_light|focus|airplane",
+                "state": "on|off|toggle",
+            },
+            replayable=True,
+            undoable=True,
+        ),
+        _s(
+            "system.power",
+            "Lock, sleep, sign out, restart, shut down",
+            L2,
+            {"action": "lock|sleep|signout|restart|shutdown"},
+        ),
+        _s("system.lock", "Lock the PC", L1, replayable=True),
+        _s(
+            "system.screenshot",
+            "Take a screenshot to a file / clipboard",
+            L1,
+            {"target": "screen|window|region"},
+            replayable=True,
+        ),
+        _s(
+            "system.info",
+            "Battery, time, date, CPU, memory, disk, network",
+            L0,
+            {"what": "battery|time|date|..."},
+        ),
+        _s("clipboard.read", "Read the clipboard", L0),
+        _s(
+            "clipboard.write",
+            "Write text to the clipboard",
+            L1,
+            {"text": "content"},
+            undoable=True,
+        ),
+        _s(
+            "input.type",
+            "Type text into the focused field",
+            L1,
+            {"text": "content"},
+            replayable=True,
+        ),
+        _s(
+            "input.hotkey",
+            "Press a keyboard shortcut",
+            L1,
+            {"keys": "e.g. ctrl+s"},
+            replayable=True,
+        ),
+        _s(
+            "input.click",
+            "Click at a screen point or UI element",
+            L1,
+            {"x": "px", "y": "px", "element": "uia ref"},
+            reads_context=True,
+        ),
+        _s(
+            "uia.find",
+            "Find UI elements in an app window",
+            L0,
+            {"app": "app", "query": "name/role"},
+            reads_context=True,
+        ),
+        _s(
+            "uia.invoke",
+            "Press/select/set value on a UI element",
+            L1,
+            {"element": "uia ref", "value": "optional"},
+            reads_context=True,
+        ),
+        _s(
+            "shell.run",
+            "Run a PowerShell command",
+            L2,
+            {"command": "powershell", "cwd": "optional"},
+        ),
+        _s(
+            "notify.toast",
+            "Show a Windows notification",
+            L1,
+            {"title": "text", "body": "text"},
+        ),
+        _s(
+            "timer.set",
+            "Set a timer or alarm",
+            L1,
+            {"seconds": "int", "label": "text"},
+            replayable=True,
+        ),
+        # quick answers (no side effects)
+        _s("answer.math", "Evaluate arithmetic", L0, {"expression": "text"}),
+        _s(
+            "answer.convert",
+            "Convert units",
+            L0,
+            {"value": "number", "from": "unit", "to": "unit"},
+        ),
+        # screen / overlay
+        _s(
+            "screen.capture",
+            "Capture the screen or active window for the vision model",
+            L0,
+            {"target": "screen|window"},
+            reads_context=True,
+        ),
+        _s(
+            "screen.ocr",
+            "Read text on screen",
+            L0,
+            {"target": "screen|window|region"},
+            reads_context=True,
+        ),
+        _s(
+            "overlay.draw",
+            "Draw arrows, circles, boxes, labels, charts or diagrams on the screen",
+            L0,
+            {"commands": "list of DrawCommand"},
+        ),
+        _s("overlay.clear", "Clear drawings from the screen", L0),
+        _s("ui.open_dashboard", "Open the Kairo dashboard", L0),
+        # models and keys
+        _s(
+            "models.switch",
+            "Switch the model for a role (or all roles)",
+            L1,
+            {
+                "target": "provider:model or model name",
+                "role": "fast|smart|vision|code|all",
+            },
+            undoable=True,
+        ),
+        _s("models.use_local", "Switch all roles to local models", L1, undoable=True),
+        _s("models.use_cloud", "Switch roles back to cloud models", L1, undoable=True),
+        _s("models.list", "List available models and the current roles", L0),
+        _s(
+            "keys.request",
+            "Open a secure prompt to add/replace an API key (never spoken)",
+            L1,
+            {"provider": "name"},
+        ),
+        _s("keys.remove", "Delete a stored API key", L2, {"provider": "name"}),
+        # self-extension
+        _s(
+            "extend.inspect_repo",
+            "Inspect a GitHub repo: what it is and how Kairo could use it",
+            L0,
+            {"url": "repo url"},
+        ),
+        _s(
+            "extend.install_repo",
+            "Install a GitHub repo as a Kairo tool, skill, or MCP server",
+            L2,
+            {"url": "repo url"},
+        ),
+        _s("extend.list", "List installed extensions", L0),
+        _s("extend.remove", "Uninstall an extension", L2, {"name": "extension"}),
+        # skills
+        _s("skills.list", "List available skills", L0),
+        _s(
+            "skills.use",
+            "Load a skill's instructions for the current task",
+            L0,
+            {"name": "skill"},
+        ),
+        # assistant control
+        _s("assistant.cancel", "Stop what Kairo is doing", L0),
+        _s("assistant.undo", "Undo the last action", L1),
+    ]
+}
 
 
 def spec_for(tool: str) -> ActionSpec | None:
@@ -394,7 +654,29 @@ def default_risk(tool: str) -> RiskLevel:
 
 
 __all__ = [
-    "Action", "ActionResult", "ActionSpec", "Decision", "DrawCommand", "DrawKind", "EventHandler", "Intent",
-    "Origin", "OrbState", "PolicyDecision", "ReflexResult", "RiskLevel", "Route", "RouteDecision", "TOOL_CATALOG",
-    "ToolProvider", "Topic", "Transcript", "UndoToken", "Word", "default_risk", "new_id", "now_ms", "spec_for",
+    "Action",
+    "ActionResult",
+    "ActionSpec",
+    "Decision",
+    "DrawCommand",
+    "DrawKind",
+    "EventHandler",
+    "Intent",
+    "Origin",
+    "OrbState",
+    "PolicyDecision",
+    "ReflexResult",
+    "RiskLevel",
+    "Route",
+    "RouteDecision",
+    "TOOL_CATALOG",
+    "ToolProvider",
+    "Topic",
+    "Transcript",
+    "UndoToken",
+    "Word",
+    "default_risk",
+    "new_id",
+    "now_ms",
+    "spec_for",
 ]

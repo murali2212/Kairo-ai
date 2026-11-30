@@ -553,6 +553,7 @@ def test_connect_slack_bot_token_returns_400(app, tmp_path: Path) -> None:
         _instances.pop("slack", None)
 
 
+@pytest.mark.live  # performs real network calls (Granola API / DNS)
 def test_connect_granola_invalid_key_returns_400_keeps_existing(
     app, tmp_path: Path
 ) -> None:
@@ -709,6 +710,7 @@ def test_connect_weather_requires_location(app, tmp_path: Path) -> None:
         _instances.pop("weather", None)
 
 
+@pytest.mark.live  # performs real network calls (Granola API / DNS)
 def test_connect_news_rss_requires_and_persists_feeds(app, tmp_path: Path) -> None:
     """A local connector with required setup cannot claim success for ``{}``."""
     from kairo.connectors.news_rss import NewsRSSConnector

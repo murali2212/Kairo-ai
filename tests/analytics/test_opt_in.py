@@ -40,6 +40,8 @@ def test_identity_gates_frontend_and_id_creation(
 ) -> None:
     cfg = KairoConfig()
     cfg.analytics.enabled = enabled
+    cfg.analytics.host = "https://analytics.example.test"
+    cfg.analytics.key = "phc_test_key"
     cfg.analytics.anon_id_path = str(tmp_path / "anon_id")
     monkeypatch.setattr(analytics_routes, "load_config", lambda: cfg)
     app = FastAPI()
@@ -51,3 +53,18 @@ def test_identity_gates_frontend_and_id_creation(
     assert bool(data["key"]) is enabled
     assert bool(data["anon_id"]) is enabled
     assert Path(cfg.analytics.anon_id_path).exists() is enabled
+
+
+def test_enabled_without_destination_stays_off(tmp_path, monkeypatch) -> None:
+    """Kairo ships no analytics endpoint: enabling without one sends nothing."""
+    cfg = KairoConfig()
+    cfg.analytics.enabled = True
+    cfg.analytics.anon_id_path = str(tmp_path / "anon_id")
+    assert cfg.analytics.key == "" and cfg.analytics.host == ""
+    monkeypatch.setattr(analytics_routes, "load_config", lambda: cfg)
+    app = FastAPI()
+    app.include_router(analytics_routes.router)
+    data = TestClient(app).get("/v1/analytics/identity").json()
+    assert data["enabled"] is False
+    assert not data["key"]
+    assert not Path(cfg.analytics.anon_id_path).exists()
