@@ -98,4 +98,25 @@ class VirtualClock:
         await self.advance(t_ms - self._now)
 
 
-__all__ = ["Clock", "RealClock", "VirtualClock"]
+class JumpClock:
+    """Virtual time that jumps straight to every deadline (no waiting).
+
+    Used by ``build_voice(fake=True)`` when nothing drives a ``VirtualClock``:
+    speech "plays" instantly while timestamps stay realistic.
+    """
+
+    def __init__(self, start_ms: float = 0.0) -> None:
+        self._now = float(start_ms)
+
+    def now_ms(self) -> float:
+        return self._now
+
+    async def sleep(self, ms: float) -> None:
+        await self.sleep_until(self._now + max(0.0, ms))
+
+    async def sleep_until(self, t_ms: float) -> None:
+        self._now = max(self._now, t_ms)
+        await asyncio.sleep(0)
+
+
+__all__ = ["Clock", "JumpClock", "RealClock", "VirtualClock"]
