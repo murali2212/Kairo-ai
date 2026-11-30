@@ -112,6 +112,8 @@ class IPCBackend(Protocol):
 
     async def ask(self, text: str, *, origin: Origin = Origin.TEXT) -> Any: ...
 
+    async def run_tool(self, tool: str, args: Mapping[str, Any]) -> Any: ...
+
     async def resume(self) -> None: ...
 
     def confirm_respond(self, confirm_id: str, approved: bool) -> bool: ...
@@ -177,6 +179,8 @@ class IPCServer:
             "overlay.done": self._m_overlay_done,
             "overlay.step": self._m_overlay_step,
             "keys.set": self._m_keys_set,
+            "models.list": self._m_models_list,
+            "models.switch": self._m_models_switch,
         }
 
     # ------------------------------------------------------------ lifecycle
@@ -368,6 +372,43 @@ class IPCServer:
         if not found:
             raise CallError(BAD_REQUEST, "no such pending confirmation")
         return {"ok": True}
+
+    async def _m_models_list(self, params: Mapping[str, Any], client: str) -> Any:
+        res = await self.backend.run_tool("models.list", {})
+        if not getattr(res, "ok", False):
+            raise CallError(
+                INTERNAL, getattr(res, "message", "") or "models unavailable"
+            )
+        out = jsonable(getattr(res, "output", None) or {})
+        return {**(out if isinstance(out, dict) else {}), "message": res.message}
+
+    async def _m_models_switch(self, params: Mapping[str, Any], client: str) -> Any:
+        """Manual model choice from the chat box (Guardian-checked like any action).
+
+        ``target``: "auto" (back to the default per-task routing), "local", or a
+        model ("claude", "provider:model", ...). ``role`` defaults to "all".
+        """
+        target = _str(params, "target").strip()
+        role = params.get("role", "all")
+        if not isinstance(role, str) or role not in {
+            "all",
+            "fast",
+            "smart",
+            "vision",
+            "code",
+        }:
+            raise CallError(
+                BAD_REQUEST, "'role' must be all, fast, smart, vision or code"
+            )
+        if target.lower() in {"auto", "cloud", "default"}:
+            res = await self.backend.run_tool("models.use_cloud", {})
+        elif target.lower() == "local":
+            res = await self.backend.run_tool("models.use_local", {})
+        else:
+            res = await self.backend.run_tool(
+                "models.switch", {"target": target, "role": role}
+            )
+        return {"ok": bool(getattr(res, "ok", False)), "message": res.message}
 
     async def _m_open_dashboard(self, params: Mapping[str, Any], client: str) -> Any:
         self.backend.open_dashboard()

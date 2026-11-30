@@ -2,8 +2,9 @@
 
 * ``GET /orb/ask?text=...`` (header ``X-Kairo-Token``): used by the desktop orb
   (desktop/orb). It runs one turn as if spoken and returns the reply as text.
-* ``GET /dashboard``: the dashboard page. It holds no secrets; the page reads
-  the token from the URL fragment, which browsers never send to a server.
+* ``GET /chat`` (alias ``/dashboard``): the chat box the orb opens on double-click.
+  It holds no secrets; the page reads the token from the URL fragment, which
+  browsers never send to a server.
 
 Both routes reject requests whose ``Host`` is not this machine's loopback
 address on our port (DNS-rebinding defence) and any cross-site ``Origin``.
@@ -70,12 +71,8 @@ def host_allowed(host: str | None, port: int) -> bool:
     return host in {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
 
 
-def dashboard_html() -> bytes:
-    return (
-        resources.files("kairo.assistant")
-        .joinpath("static/dashboard.html")
-        .read_bytes()
-    )
+def chat_html() -> bytes:
+    return resources.files("kairo.assistant").joinpath("static/chat.html").read_bytes()
 
 
 async def handle(request: Any, *, port: int, token: str, ask: AskFn) -> Any | None:
@@ -86,10 +83,10 @@ async def handle(request: Any, *, port: int, token: str, ask: AskFn) -> Any | No
         return None
     if not host_allowed(request.headers.get("Host"), port):
         return _text(403, "Forbidden host\n")
-    if path == "/dashboard":
+    if path in ("/chat", "/dashboard"):
         return _response(
             200,
-            dashboard_html(),
+            chat_html(),
             "text/html; charset=utf-8",
             [("Content-Security-Policy", _DASHBOARD_CSP)],
         )

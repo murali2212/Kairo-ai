@@ -25,7 +25,14 @@ from typing import Any, Callable, Mapping, Sequence
 from kairo.assistant.brain import BrainConfig, TurnManager
 from kairo.assistant.bus import EventBus
 from kairo.assistant.confirm import ConfirmationBroker
-from kairo.assistant.contracts import Origin, ToolProvider, Topic, new_id
+from kairo.assistant.contracts import (
+    Action,
+    ActionResult,
+    Origin,
+    ToolProvider,
+    Topic,
+    new_id,
+)
 from kairo.assistant.executor import Executor
 from kairo.assistant.fallbacks import (
     ConservativeGuardian,
@@ -372,6 +379,10 @@ class Kairo:
 
     async def panic(self) -> None:
         await self.turns.panic()
+
+    async def run_tool(self, tool: str, args: Mapping[str, Any]) -> ActionResult:
+        """Run one catalog tool for the UI (goes through Guardian like everything)."""
+        return await self.executor.execute(Action(tool, dict(args), origin=Origin.TEXT))
 
     async def resume(self) -> None:
         """Clear a panic stop (dashboard or IPC); same as saying 'resume'."""

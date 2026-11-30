@@ -101,17 +101,42 @@ async def test_orb_ask_validates_text(core, text) -> None:  # type: ignore[no-un
 
 
 @pytest.mark.asyncio
-async def test_dashboard_page_is_served_without_secrets(core) -> None:  # type: ignore[no-untyped-def]
-    r = await _get(core, "/dashboard")
+@pytest.mark.parametrize("path", ["/chat", "/dashboard"])
+async def test_chat_page_is_served_without_secrets(core, path) -> None:  # type: ignore[no-untyped-def]
+    r = await _get(core, path)
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/html")
     csp = r.headers["content-security-policy"]
     assert "frame-ancestors 'none'" in csp and "connect-src ws://127.0.0.1:*" in csp
     assert r.headers["cache-control"] == "no-store"
     assert core.ipc.token not in r.text
-    assert 'client: "dashboard"' in r.text  # it authenticates as the dashboard
+    assert 'id="model"' in r.text and "models.switch" in r.text
     assert (await _get(core, "/orb/health")).text == "ok\n"
     assert (await _get(core, "/nope")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_model_picker_methods_go_through_the_real_model_tools(core) -> None:  # type: ignore[no-untyped-def]
+    from kairo.assistant.ipc_client import IPCClient
+
+    async with IPCClient(
+        port=core.ipc.port, config_dir=core.config.config_dir, client="dashboard"
+    ) as c:
+        listed = await c.call("models.list")
+        assert "smart" in listed["roles"] and listed["message"]
+        out = await c.call("models.switch", {"target": "claude", "role": "all"})
+        assert out["ok"], out
+        now = await c.call("models.list")
+        assert all(
+            chain[0].startswith("anthropic:")
+            for role, chain in now["roles"].items()
+            if role in {"fast", "smart", "code"}
+        )
+        back = await c.call("models.switch", {"target": "auto"})
+        assert back["ok"], back
+        assert (await c.call("models.list"))["roles"]["smart"] == listed["roles"][
+            "smart"
+        ]
 
 
 # ---------------------------------------------------------------- launcher

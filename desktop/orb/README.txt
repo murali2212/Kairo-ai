@@ -2,7 +2,7 @@ ORB FOR A WINDOWS ASSISTANT (Kairo's desktop orb, created by Murali)
 
 Kairo starts, shows and closes this orb itself (src/kairo/assistant/orb_launcher.py).
 After the wake phrase, the orb sends what you say to Kairo (GET /orb/ask) and speaks
-the reply. Double-click the orb to open the Kairo dashboard. See OrbSettings.txt.
+the reply. Double-click the orb to open the Kairo chat box. See OrbSettings.txt.
 
 
 OrbPopup.exe      The small desktop orb (built by build.cmd; not kept in git)

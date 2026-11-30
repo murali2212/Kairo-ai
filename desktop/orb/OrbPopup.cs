@@ -1056,7 +1056,7 @@ namespace OrbPopup
         public event Action DashboardRequested;
         readonly System.Windows.Forms.Timer clickTimer = new System.Windows.Forms.Timer();
 
-        // One click closes the orb; a double-click opens the Kairo dashboard instead.
+        // One click closes the orb; a double-click opens the Kairo chat box instead.
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);
@@ -1147,10 +1147,19 @@ namespace OrbPopup
             }
         }
 
-        public void OpenDashboard()
+        // Opens Kairo's chat box as a small app window (Edge app mode), or a browser tab.
+        public void OpenChat()
         {
             // The token travels in the #fragment, which browsers never send to a server.
-            System.Diagnostics.Process.Start(Url + "/dashboard#token=" + Uri.EscapeDataString(Token()));
+            string url = Url + "/chat#token=" + Uri.EscapeDataString(Token());
+            try
+            {
+                System.Diagnostics.Process.Start("msedge.exe", "--app=\"" + url + "\" --window-size=440,680");
+            }
+            catch (Exception)
+            {
+                System.Diagnostics.Process.Start(url);
+            }
         }
     }
 
@@ -1178,7 +1187,7 @@ namespace OrbPopup
             if (settings.KairoLink)
             {
                 link = new KairoLink(settings);
-                window.DashboardRequested += OpenDashboard;
+                window.DashboardRequested += OpenChat;
             }
             try { synth.SetOutputToDefaultAudioDevice(); } catch (Exception e) { Warn(e.Message); }
             keepOpen.Interval = 2000; // stay visible while Kairo is thinking or talking
@@ -1189,7 +1198,7 @@ namespace OrbPopup
             tray.ContextMenu = new ContextMenu(new[]
             {
                 new MenuItem("Show or hide orb\tCtrl+Alt+O", delegate { window.Toggle(); }),
-                new MenuItem("Open Kairo dashboard", delegate { OpenDashboard(); }),
+                new MenuItem("Message Kairo", delegate { OpenChat(); }),
                 wakeItem,
                 new MenuItem("-"),
                 new MenuItem("Edit settings", delegate
@@ -1274,11 +1283,11 @@ namespace OrbPopup
 
         void Warn(string message) { tray.ShowBalloonTip(8000, "Orb Popup", message, ToolTipIcon.Warning); }
 
-        void OpenDashboard()
+        void OpenChat()
         {
             if (link == null) return;
-            try { link.OpenDashboard(); }
-            catch (Exception e) { Warn("Couldn't open the Kairo dashboard: " + e.Message); }
+            try { link.OpenChat(); }
+            catch (Exception e) { Warn("Couldn't open the Kairo chat: " + e.Message); }
         }
 
         // "Hey kairo" alone waits for the command; "hey kairo, open spotify" sends it at once.
