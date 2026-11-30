@@ -481,6 +481,7 @@ class Hub:
         await self.drain()
         if self.pool is not None:
             await self.pool.aclose()
+        self.ledger.close()
 
 
 class _Attempt:

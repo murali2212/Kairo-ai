@@ -12,6 +12,7 @@ import asyncio
 import sqlite3
 import threading
 import time
+import weakref
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -64,6 +65,7 @@ class UsageLedger:
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
         self._conn = sqlite3.connect(self.path, check_same_thread=False)
+        self._finalizer = weakref.finalize(self, self._conn.close)
         with self._lock:
             self._conn.execute(_SCHEMA)
             self._conn.commit()
@@ -137,7 +139,7 @@ class UsageLedger:
 
     def close(self) -> None:
         with self._lock:
-            self._conn.close()
+            self._finalizer()
 
 
 __all__ = ["UsageLedger", "UsageRecord"]

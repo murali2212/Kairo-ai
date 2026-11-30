@@ -392,3 +392,53 @@ def test_ledger_on_disk(tmp_path) -> None:  # noqa: ANN001
     assert led.summary(since=150.0)["groq:m"]["failures"] == 1
     assert [r.ok for r in led.recent()] == [False, True]
     led.close()
+
+
+def test_parse_target_is_fast() -> None:
+    """Reflex resolves spoken switch commands without AI: budget 1 ms each."""
+    import time
+
+    from kairo.models.aliases import parse_target
+
+    phrases = ["use claude for hard tasks", "switch to local", "gpt-4o", "qwen3:8b"]
+    t0 = time.perf_counter()
+    for _ in range(250):
+        for p in phrases:
+            parse_target(p)
+    per_call_ms = (time.perf_counter() - t0) * 1000 / 1000
+    assert per_call_ms < 1.0, per_call_ms
+
+
+@pytest.mark.asyncio
+async def test_hub_overhead_budget() -> None:
+    """Per-stream hub overhead (fake backend, 20 tokens) stays under 2 ms."""
+    import time
+
+    from kairo.assistant.interfaces import ChatMessage
+    from kairo.models import build_model_hub
+    from kairo.models.fake import Token
+
+    hub = build_model_hub(fake=True)
+    hub.config.roles["fast"] = ["groq:m"]
+    msgs = [ChatMessage("user", "hi")]
+    hub.fake.script("groq:m", [Token("x")] * 20, times=200)
+    t0 = time.perf_counter()
+    for _ in range(200):
+        async for _ev in hub.stream("fast", msgs):
+            pass
+    per_stream_ms = (time.perf_counter() - t0) * 1000 / 200
+    await hub.aclose()
+    assert per_stream_ms < 2.0, per_stream_ms
+
+
+def test_import_is_cheap() -> None:
+    import subprocess
+
+    code = (
+        "import time; t=time.perf_counter(); import kairo.models; "
+        "print((time.perf_counter()-t)*1000)"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert float(out.stdout.strip()) < 50.0
