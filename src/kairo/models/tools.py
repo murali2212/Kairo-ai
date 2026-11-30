@@ -35,8 +35,9 @@ _MAX_WIRE = 64
 def _is_simple(name: str) -> bool:
     if not name:
         return False
-    return all(_SIMPLE_SEGMENT.match(seg) and not seg.endswith("_")
-               for seg in name.split("."))  # fmt: skip
+    return all(
+        _SIMPLE_SEGMENT.match(seg) and not seg.endswith("_") for seg in name.split(".")
+    )
 
 
 def encode_name(name: str) -> str:
@@ -112,9 +113,11 @@ def _param_schema(desc: str) -> dict[str, Any]:
     low = desc.lower().strip()
     schema: dict[str, Any]
     if low.startswith("list of"):
-        item: dict[str, Any] = {"type": "object"} if (
-            "{" in low or "drawcommand" in low
-        ) else {"type": "string"}
+        item: dict[str, Any] = (
+            {"type": "object"}
+            if ("{" in low or "drawcommand" in low)
+            else {"type": "string"}
+        )
         schema = {"type": "array", "items": item}
     elif low in ("int", "integer") or re.fullmatch(r"\d+-\d+", low) or "+/-" in low:
         schema = {"type": "integer"}
@@ -168,10 +171,14 @@ def normalize_tool(tool: Mapping[str, Any]) -> dict[str, Any]:
     name = str(fn.get("name", ""))
     if not name:
         raise ValueError("tool definition has no name")
-    params = fn.get("parameters") or fn.get("input_schema") or {
-        "type": "object",
-        "properties": {},
-    }
+    params = (
+        fn.get("parameters")
+        or fn.get("input_schema")
+        or {
+            "type": "object",
+            "properties": {},
+        }
+    )
     return {
         "name": name,
         "description": str(fn.get("description", "")),

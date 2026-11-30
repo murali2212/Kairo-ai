@@ -15,6 +15,7 @@ of a call has ``id`` and ``function.name``; later ones append to
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -75,16 +76,26 @@ def convert_messages(call: CallSpec) -> list[dict[str, Any]]:
                 }
                 for c in calls
             ]
+            text = m.content if m.tool_calls else ""  # legacy form: content is JSON
             if prev_was_assistant and out:
-                out[-1].setdefault("tool_calls", []).extend(wire_calls)
+                last = out[-1]
+                last.setdefault("tool_calls", []).extend(wire_calls)
+                if text:
+                    last["content"] = (last.get("content") or "") + text
             else:
-                out.append({"role": "assistant", "content": None,
-                            "tool_calls": wire_calls})  # fmt: skip
+                out.append(
+                    {
+                        "role": "assistant",
+                        "content": text or None,
+                        "tool_calls": wire_calls,
+                    }
+                )
             prev_was_assistant = True
             continue
         if m.role == "tool":
-            out.append({"role": "tool", "tool_call_id": m.tool_call_id,
-                        "content": m.content})  # fmt: skip
+            out.append(
+                {"role": "tool", "tool_call_id": m.tool_call_id, "content": m.content}
+            )
         else:
             msg: dict[str, Any] = {"role": m.role, "content": _content(m)}
             if m.name and m.role == "user":
@@ -95,8 +106,6 @@ def convert_messages(call: CallSpec) -> list[dict[str, Any]]:
 
 
 def _dumps(value: Any) -> str:
-    import json
-
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -134,7 +143,9 @@ class OpenAIDialect:
             payload["stream_options"] = {"include_usage": True}
         headers = {"content-type": "application/json", "accept": "text/event-stream"}
         headers.update(auth_headers(spec, call.key))
-        return HttpRequest("POST", f"{spec.base_url}/chat/completions", headers, payload)
+        return HttpRequest(
+            "POST", f"{spec.base_url}/chat/completions", headers, payload
+        )
 
     def parser(self, call: CallSpec) -> "OpenAIStreamParser":
         return OpenAIStreamParser(call)

@@ -61,7 +61,9 @@ class CallSpec:
     provider: ProviderSpec
     model: str
     messages: Sequence[ChatMessage]
-    tools: Sequence[Mapping[str, Any]] = ()  # normalized {"name","description","parameters"}
+    tools: Sequence[
+        Mapping[str, Any]
+    ] = ()  # normalized {"name","description","parameters"}
     names: ToolNameMap = field(default_factory=ToolNameMap)
     max_tokens: int = 1024
     temperature: float = 0.3
@@ -123,25 +125,38 @@ def b64(data: bytes) -> str:
 
 
 def is_assistant_tool_call(m: ChatMessage) -> bool:
-    """Convention (see :func:`assistant_tool_calls`): an assistant message whose
-    ``name`` and ``tool_call_id`` are set records a tool call it made, with the
-    JSON arguments in ``content``."""
+    """Legacy convention (see :func:`assistant_tool_calls`): an assistant
+    message whose ``name`` and ``tool_call_id`` are set records a tool call."""
     return m.role == "assistant" and bool(m.name) and bool(m.tool_call_id)
 
 
 def assistant_tool_calls(m: ChatMessage) -> list[ToolCallRequest]:
     """Tool calls recorded on an assistant message.
 
-    ``ChatMessage`` has no ``tool_calls`` field yet, so two forms are accepted:
-    a ``tool_calls`` attribute (forward-compatible), or the single-call
-    convention of :func:`is_assistant_tool_call`.
+    Primary form: ``ChatMessage.tool_calls``. Also accepted (older brain
+    loops): the single-call convention of :func:`is_assistant_tool_call`, with
+    ``content`` holding either the JSON arguments or
+    ``{"tool_call": {"id", "name", "arguments"}}``.
     """
     calls = getattr(m, "tool_calls", None)
     if calls:
         return list(calls)
-    if is_assistant_tool_call(m):
-        return [ToolCallRequest(m.tool_call_id, m.name, parse_arguments(m.content))]
-    return []
+    if not is_assistant_tool_call(m):
+        return []
+    try:
+        wrapped = json.loads(m.content) if m.content.strip() else {}
+    except json.JSONDecodeError:
+        wrapped = None
+    if isinstance(wrapped, dict) and isinstance(wrapped.get("tool_call"), dict):
+        tc = wrapped["tool_call"]
+        return [
+            ToolCallRequest(
+                str(tc.get("id") or m.tool_call_id),
+                str(tc.get("name") or m.name),
+                parse_arguments(tc.get("arguments")),
+            )
+        ]
+    return [ToolCallRequest(m.tool_call_id, m.name, parse_arguments(m.content))]
 
 
 def parse_arguments(raw: str | Mapping[str, Any] | None) -> dict[str, Any]:

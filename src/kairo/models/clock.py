@@ -26,7 +26,7 @@ class Clock:
         await asyncio.sleep(max(0.0, seconds))
 
     async def wait_for(self, aw: Awaitable[T], timeout: float | None) -> T:
-        """Await *aw*; raise ``TimeoutError`` after *timeout* seconds (None = no limit)."""
+        """Await *aw*; raise ``TimeoutError`` after *timeout* s (None = no limit)."""
         if timeout is None:
             return await aw
         return await asyncio.wait_for(aw, max(0.0, timeout))
