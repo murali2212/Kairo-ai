@@ -181,9 +181,7 @@ class FakeOcr:
             words = split_line_into_words(el.text, text_rect, 0.99)
             lines.append(OcrLine(words))
         lines.sort(key=lambda line: (line.rect.y, line.rect.x))
-        return OcrResult(
-            lines, "en", self.name, (time.perf_counter() - start) * 1000.0
-        )
+        return OcrResult(lines, "en", self.name, (time.perf_counter() - start) * 1000.0)
 
 
 def build_ocr(

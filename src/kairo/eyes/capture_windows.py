@@ -45,7 +45,9 @@ def _ensure_dpi_awareness() -> None:
 
     user32 = ctypes.windll.user32
     try:
-        user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(_DPI_AWARENESS_PER_MONITOR_V2))
+        user32.SetProcessDpiAwarenessContext(
+            ctypes.c_void_p(_DPI_AWARENESS_PER_MONITOR_V2)
+        )
     except (AttributeError, OSError):  # Windows < 10 1703
         try:
             ctypes.windll.shcore.SetProcessDpiAwareness(2)

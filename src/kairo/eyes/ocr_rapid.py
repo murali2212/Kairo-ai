@@ -56,4 +56,3 @@ class RapidOcr:
         return convert_rapid_result(
             rows, origin=origin, elapsed_ms=(time.perf_counter() - start) * 1000.0
         )
-

@@ -66,7 +66,9 @@ _RECT_KINDS = {
 }
 _CARD_KINDS = {DrawKind.CHART, DrawKind.DIAGRAM, DrawKind.STEP}
 _ID_RE = re.compile(r"^[A-Za-z0-9_.:\-]{1,64}$")
-_HEX_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+_HEX_RE = re.compile(
+    r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+)
 _NAMED_COLORS = {
     "kairo": "#7c5cff",
     "purple": "#7c5cff",
@@ -153,7 +155,9 @@ def _check_points(kind: DrawKind, raw: Iterable[Any]) -> list[float]:
     return pts
 
 
-def _clamp_points(kind: DrawKind, pts: list[float], desktop: VirtualDesktop) -> list[float]:
+def _clamp_points(
+    kind: DrawKind, pts: list[float], desktop: VirtualDesktop
+) -> list[float]:
     if not pts:
         return pts
     if kind in _RECT_KINDS or (kind == DrawKind.TEXT and len(pts) == 4):
@@ -232,7 +236,9 @@ def _check_data(cmd_kind: DrawKind, data: Any, rect: Rect | None) -> dict[str, A
     return {}
 
 
-def normalize_command(cmd: DrawCommand | Mapping[str, Any], desktop: VirtualDesktop) -> DrawCommand:
+def normalize_command(
+    cmd: DrawCommand | Mapping[str, Any], desktop: VirtualDesktop
+) -> DrawCommand:
     """Validate one command and return a normalised copy."""
     if isinstance(cmd, Mapping):
         cmd = command_from_wire(cmd)
