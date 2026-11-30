@@ -90,7 +90,18 @@ _ALIASES = {
     "upper": "top",
     "lower": "bottom",
 }
-_FILLER = {"half", "side", "of", "the", "screen", "monitor", "display", "a", "on"}
+_FILLER = {
+    "half",
+    "quarter",
+    "side",
+    "of",
+    "the",
+    "screen",
+    "monitor",
+    "display",
+    "a",
+    "on",
+}
 
 
 def normalize_position(value: str) -> str:
