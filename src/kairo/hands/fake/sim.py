@@ -354,7 +354,7 @@ class FakeDesktop:
         self.web_results: dict[str, list[SearchResult]] = {}  # query -> results
         self._sleepers: list[tuple[float, asyncio.Future[None]]] = []
 
-    # -- clock -----------------------------------------------------------------
+    # -- clock ----------
 
     def now(self) -> datetime:
         return EPOCH_LOCAL + timedelta(seconds=self.time - EPOCH)
@@ -375,7 +375,7 @@ class FakeDesktop:
         for _ in range(10):
             await asyncio.sleep(0)
 
-    # -- apps and windows ----------------------------------------------------------
+    # -- apps and windows ----------
 
     @property
     def primary(self) -> Monitor:
@@ -497,7 +497,7 @@ class FakeDesktop:
                 return win
         return None
 
-    # -- media helpers -----------------------------------------------------------------
+    # -- media helpers ----------
 
     def play_music(self, app: str, tracks: list[tuple[str, str]]) -> FakeMediaSession:
         session = FakeMediaSession(app, tracks, 0, "playing")

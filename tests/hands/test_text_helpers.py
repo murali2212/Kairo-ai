@@ -31,7 +31,7 @@ from kairo.hands.urls import (
     youtube_search_url,
 )
 
-# -- UIA ---------------------------------------------------------------------
+# -- UIA ----------
 
 
 @pytest.mark.parametrize(
@@ -86,7 +86,7 @@ def test_refs() -> None:
             parse_ref(bad)
 
 
-# -- Windows Search SQL ----------------------------------------------------------
+# -- Windows Search SQL ----------
 
 
 def test_sql_escaping_helpers() -> None:
@@ -125,7 +125,7 @@ def test_sql_literals_are_balanced(query: str, content: bool) -> None:
     assert stripped.startswith("SELECT TOP ")
 
 
-# -- URLs ------------------------------------------------------------------------
+# -- URLs ----------
 
 
 @pytest.mark.parametrize(

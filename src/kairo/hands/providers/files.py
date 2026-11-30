@@ -131,7 +131,7 @@ class FilesProvider(Provider):
             raise bad("I can't put a folder inside itself.")
         return dest
 
-    # -- open ----------------------------------------------------------------
+    # -- open ----------
 
     @tool("files.open_folder")
     async def open_folder(self, args: dict[str, Any]) -> ActionResult:
@@ -159,7 +159,7 @@ class FilesProvider(Provider):
                 await self.ctx.call(launcher.open_path, path)
         return ok(f"Opened {self._name(path)}.", output={"path": path})
 
-    # -- search ----------------------------------------------------------------
+    # -- search ----------
 
     @tool("files.search")
     async def search(self, args: dict[str, Any]) -> ActionResult:
@@ -221,7 +221,7 @@ class FilesProvider(Provider):
                 break
         return hits
 
-    # -- move / copy -------------------------------------------------------------
+    # -- move / copy ----------
 
     @tool("files.move")
     async def move(self, args: dict[str, Any]) -> ActionResult:
@@ -270,7 +270,7 @@ class FilesProvider(Provider):
         verified = dst_st is not None and (st.is_dir or dst_st.size == st.size)
         msg = f"Copied {self._name(src)} to {self._name(self._p.dirname(dest))}."
         if skipped:
-            msg += f" Skipped {skipped} link{'s' if skipped != 1 else ''} outside it."
+            msg += f" Skipped {skipped} link{'s' if skipped != 1 else ''}."
         undo = self.token(
             "files.copy",
             {"dest": dest, "is_dir": st.is_dir, "size": dst_st.size if dst_st else 0},
@@ -287,15 +287,12 @@ class FilesProvider(Provider):
         """Copy a folder without following links out of it. Blocking."""
         self.fs.mkdirs(dest)
         copied = skipped = 0
-        real_src = self.fs.realpath(src)
         for entry, _ in safe_walk(self.fs, src, max_entries=200_000):
             rel = entry.path[len(src) :].lstrip("\\/")
             target = self._p.join(dest, rel)
             if entry.is_link:
-                real = self.fs.realpath(entry.path)
-                if not is_within(real, real_src, self.fs.flavor):
-                    skipped += 1
-                    continue
+                skipped += 1  # links are not recreated or followed
+                continue
             if entry.is_dir:
                 self.fs.mkdirs(target)
             else:
@@ -322,7 +319,7 @@ class FilesProvider(Provider):
             verified=await self._stat(dest) is None,
         )
 
-    # -- write -----------------------------------------------------------------
+    # -- write ----------
 
     @tool("files.write")
     async def write(self, args: dict[str, Any]) -> ActionResult:
@@ -388,7 +385,7 @@ class FilesProvider(Provider):
             f"Restored the previous {self._name(path)}.", verified=back == previous
         )
 
-    # -- delete ----------------------------------------------------------------
+    # -- delete ----------
 
     @tool("files.delete")
     async def delete(self, args: dict[str, Any]) -> ActionResult:

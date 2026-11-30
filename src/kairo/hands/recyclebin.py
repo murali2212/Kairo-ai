@@ -160,7 +160,7 @@ class WindowsRecycleBin:
         except OSError:
             pass  # restored content matters; a stray $I is harmless
 
-    # -- internals ----------------------------------------------------------
+    # -- internals ----------
 
     def _entries(self) -> Iterable[tuple[str, str, IndexRecord]]:
         for bin_dir in self._bins():

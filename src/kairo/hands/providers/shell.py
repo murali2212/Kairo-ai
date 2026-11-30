@@ -155,7 +155,7 @@ class TimerService:
         )
 
     async def _run(self, timer: Timer) -> None:
-        await self._sleep(timer.seconds)
+        await self._sleep(max(0.0, timer.due_at - self._clock()))
         timer.fired = True
         self._timers.pop(timer.id, None)
         title = timer.label or "Timer"

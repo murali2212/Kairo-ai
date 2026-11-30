@@ -177,13 +177,13 @@ def safe_walk(
 ) -> Iterator[tuple[DirEntry, int]]:
     """Yield ``(entry, depth)`` for everything under ``root``, depth first.
 
-    Links (symlinks and junctions) are yielded but only descended into when
-    their real target is a directory inside ``root``'s real path and has not
-    been visited yet (no escapes, no loops). Unreadable directories are skipped.
+    Links (symlinks and junctions) are yielded but never descended into: a
+    link out of ``root`` would escape it, and a link inside ``root`` only
+    leads to content the walk reaches anyway (or to a loop). Unreadable
+    directories are skipped.
     """
     flavor = fs.flavor
-    real_root = fs.realpath(root)
-    visited = {normcase(real_root, flavor)}
+    visited = {normcase(root, flavor)}
     stack: list[tuple[str, int]] = [(root, 0)]
     seen = 0
     end = None if deadline_s is None else clock() + deadline_s
@@ -203,18 +203,8 @@ def safe_walk(
             if skip_dir is not None and skip_dir(entry):
                 continue
             if entry.is_link:
-                try:
-                    target = fs.realpath(entry.path)
-                except OSError:
-                    continue
-                st = fs.stat(target)
-                if st is None or not st.is_dir:
-                    continue
-                if not is_within(target, real_root, flavor):
-                    continue
-                key = normcase(target, flavor)
-            else:
-                key = normcase(entry.path, flavor)
+                continue  # never descend through links (see docstring)
+            key = normcase(entry.path, flavor)
             if key in visited:
                 continue
             visited.add(key)

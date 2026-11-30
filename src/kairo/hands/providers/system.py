@@ -25,6 +25,7 @@ from kairo.hands.providers.files import os_errors
 SETTINGS = {
     "wifi": "wifi",
     "wi-fi": "wifi",
+    "wi_fi": "wifi",
     "wireless": "wifi",
     "bluetooth": "bluetooth",
     "bt": "bluetooth",
@@ -119,7 +120,7 @@ def format_info(what: str, d: dict[str, Any]) -> str:
 class SystemProvider(Provider):
     group = "system"
 
-    # -- volume ----------------------------------------------------------------
+    # -- volume ----------
 
     @tool("system.volume")
     async def volume(self, args: dict[str, Any]) -> ActionResult:
@@ -177,7 +178,7 @@ class SystemProvider(Provider):
             verified=after.level == level and after.muted == muted,
         )
 
-    # -- brightness --------------------------------------------------------------
+    # -- brightness ----------
 
     @tool("system.brightness")
     async def brightness(self, args: dict[str, Any]) -> ActionResult:
@@ -211,7 +212,7 @@ class SystemProvider(Provider):
         after = await self.ctx.call(display.get_brightness)
         return ok(f"Brightness back to {level}%.", verified=abs(after - level) <= 1)
 
-    # -- toggles ---------------------------------------------------------------------
+    # -- toggles ----------
 
     async def _unsupported(self, setting: str, exc: HandsError) -> ActionResult:
         uri = exc.data.get("settings_uri") or await self.ctx.call(
@@ -281,7 +282,7 @@ class SystemProvider(Provider):
             verified=after == on,
         )
 
-    # -- power -----------------------------------------------------------------------
+    # -- power ----------
 
     @tool("system.power")
     async def power(self, args: dict[str, Any]) -> ActionResult:
@@ -301,7 +302,7 @@ class SystemProvider(Provider):
         await self.ctx.call(self.ctx.backend.power.lock)
         return ok(POWER["lock"])
 
-    # -- screenshot --------------------------------------------------------------------
+    # -- screenshot ----------
 
     @tool("system.screenshot")
     async def screenshot(self, args: dict[str, Any]) -> ActionResult:
@@ -345,7 +346,7 @@ class SystemProvider(Provider):
             verified=bool(st and st.size == len(png)),
         )
 
-    # -- info ---------------------------------------------------------------
+    # -- info ----------
 
     @tool("system.info")
     async def info(self, args: dict[str, Any]) -> ActionResult:

@@ -24,7 +24,7 @@ from kairo.hands.recyclebin import (
 
 H = "C:\\Users\\Owner"
 
-# -- VirtualFS ------------------------------------------------------------------
+# -- VirtualFS ----------
 
 
 def test_vfs_known_folders_and_basic_io() -> None:
@@ -127,7 +127,7 @@ def test_vfs_index_search() -> None:
     assert fs.index_search("tax", H, content=False, limit=10) is None
 
 
-# -- Recycle Bin format -------------------------------------------------------------
+# -- Recycle Bin format ----------
 
 
 def test_filetime_round_trip() -> None:
@@ -234,7 +234,7 @@ def test_windows_recycle_bin_detects_failed_trash(tmp_path: Path) -> None:
     assert info.value.code is ErrorCode.FAILED
 
 
-# -- LocalFileSystem --------------------------------------------------------------
+# -- LocalFileSystem ----------
 
 
 def test_localfs_semantics(tmp_path: Path) -> None:

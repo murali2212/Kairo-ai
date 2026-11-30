@@ -216,7 +216,7 @@ async def test_windows_list(hands: Hands, desk: FakeDesktop) -> None:
     assert res.output[0]["focused"] is True
 
 
-# -- apps ------------------------------------------------------------------------------
+# -- apps ----------
 
 
 async def test_open_launches_then_undo_closes(hands: Hands, desk: FakeDesktop) -> None:

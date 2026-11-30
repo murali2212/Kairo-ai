@@ -204,7 +204,7 @@ class CachedAppIndex:
         self._refreshing = False
         self._load_cache_file()
 
-    # -- AppIndex protocol -------------------------------------------------
+    # -- AppIndex protocol ----------
 
     def resolve(self, spoken: str) -> Optional[str]:
         """Canonical app name, or None if nothing (or nothing unique) matches."""
@@ -214,7 +214,7 @@ class CachedAppIndex:
     def names(self) -> Sequence[str]:
         return [e.name for e in self.entries()]
 
-    # -- richer API ----------------------------------------------------------
+    # -- richer API ----------
 
     def lookup(self, spoken: str) -> LookupResult:
         return decide(spoken, rank(spoken, self.entries()))
@@ -248,7 +248,7 @@ class CachedAppIndex:
             self._clock() - self._loaded_at >= self._refresh_s
         )
 
-    # -- internals -------------------------------------------------------------
+    # -- internals ----------
 
     def _ensure_fresh(self) -> None:
         if not self.stale:

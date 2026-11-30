@@ -79,7 +79,7 @@ class VirtualFS:
         for sub in self._known.values():
             self.mkdirs(ntpath.join(home, sub))
 
-    # -- FileSystem protocol ---------------------------------------------------
+    # -- FileSystem protocol ----------
 
     def home(self) -> str:
         return self._home
@@ -268,7 +268,7 @@ class VirtualFS:
                     hits.append(entry.path)
         return hits[:limit]
 
-    # -- simulator helpers ---------------------------------------------------------
+    # -- simulator helpers ----------
 
     def add_file(self, path: str, text: str | bytes = "") -> str:
         self.mkdirs(ntpath.dirname(self._norm(path)))
@@ -289,7 +289,7 @@ class VirtualFS:
     def listdir(self, path: str) -> list[str]:
         return [e.name for e in self.scandir(path)]
 
-    # -- internals ---------------------------------------------------------------------
+    # -- internals ----------
 
     def _norm(self, path: str) -> str:
         drive, parts = self._split(path)

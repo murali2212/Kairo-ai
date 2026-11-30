@@ -41,7 +41,7 @@ RECT_TOLERANCE = 4  # px: DPI rounding and DWM frame quirks
 class WindowsProvider(Provider):
     group = "windows"
 
-    # -- helpers -------------------------------------------------------------
+    # -- helpers ----------
 
     async def _snapshot(self, win: WindowInfo) -> dict[str, Any]:
         wm = self.ctx.backend.windows
@@ -152,7 +152,7 @@ class WindowsProvider(Provider):
             msg += f" {human_list(missing)} closed in the meantime."
         return ok(msg, verified=verified)
 
-    # -- tools -----------------------------------------------------------------
+    # -- tools ----------
 
     @tool("windows.place")
     async def place(self, args: dict[str, Any]) -> ActionResult:
