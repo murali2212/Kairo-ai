@@ -177,6 +177,16 @@ class UndoJournal:
                     return True
             return False
 
+    def mark_undone(self, action_id: str) -> bool:
+        """Drop the entry for *action_id* (it has been reversed)."""
+        with self._lock:
+            for i in range(len(self._entries) - 1, -1, -1):
+                if self._entries[i].action.action_id == action_id:
+                    del self._entries[i]
+                    self._save()
+                    return True
+            return False
+
     def __len__(self) -> int:
         with self._lock:
             return len(self._entries)

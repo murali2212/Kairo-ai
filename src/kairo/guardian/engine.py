@@ -138,7 +138,7 @@ class Guardian:
         fields: dict[str, Any] = {
             "tool": action.tool,
             "args": redact_value(action.args),
-            "origin": action.origin.value,
+            "origin": getattr(action.origin, "value", str(action.origin)),
             "tainted": action.tainted,
             "speaker_verified": action.speaker_verified,
             "request_id": action.request_id,
@@ -175,6 +175,11 @@ class Guardian:
 
     def last_undoable(self) -> Optional[tuple[Action, ActionResult]]:
         return self.journal.last_undoable()
+
+    def mark_undone(self, action_id: str) -> bool:
+        """Called by the executor after a successful undo; the action is removed
+        from the journal so the next "undo that" walks further back."""
+        return self.journal.mark_undone(str(action_id))
 
     def pop_undo(self) -> Optional[tuple[Action, ActionResult]]:
         """Drop the newest undo entry (e.g. after an undo outside ``record``)."""
