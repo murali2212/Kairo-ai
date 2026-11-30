@@ -20,7 +20,39 @@
         "resizable": true,
         "fullscreen": false,
         "decorations": true,
-        "transparent": false
+        "transparent": false,
+        "label": "main",
+        "visible": false
+      },
+      {
+        "label": "orb",
+        "title": "Kairo",
+        "url": "orb.html",
+        "width": 180,
+        "height": 180,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": true,
+        "focus": false
+      },
+      {
+        "label": "overlay",
+        "title": "Kairo overlay",
+        "url": "overlay.html",
+        "width": 800,
+        "height": 600,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": false,
+        "focus": false
       }
     ],
     "security": {
@@ -65,7 +97,9 @@
     },
     "deep-link": {
       "desktop": {
-        "schemes": ["kairo"]
+        "schemes": [
+          "kairo"
+        ]
       }
     }
   }

@@ -6,6 +6,9 @@ use tauri::Manager;
 use tauri_plugin_autostart::MacosLauncher;
 use tokio::sync::Mutex;
 
+mod kairo_shell;
+mod shell_logic;
+
 const OLLAMA_PORT: u16 = 11434;
 const KAIRO_PORT: u16 = 8000;
 #[cfg(not(all(target_os = "windows", target_arch = "aarch64")))]
@@ -3378,6 +3381,8 @@ pub fn run() {
     tauri::Builder::default()
         .manage(backend.clone())
         .manage(status.clone())
+        .manage(kairo_shell::ShellState::default())
+        .on_window_event(kairo_shell::on_window_event)
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -3389,13 +3394,13 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_focus();
-            }
+            // Launching Kairo again "calls" it: only the orb appears.
+            let _ = kairo_shell::show_orb(app);
         }))
         .setup(move |app| {
             // System tray
             let show = MenuItemBuilder::with_id("show", "Show / Hide").build(app)?;
+            let orb = MenuItemBuilder::with_id("orb", "Show orb").build(app)?;
             let health = MenuItemBuilder::with_id("health", "Health: starting...")
                 .enabled(false)
                 .build(app)?;
@@ -3403,6 +3408,7 @@ pub fn run() {
 
             let menu = MenuBuilder::new(app)
                 .item(&show)
+                .item(&orb)
                 .separator()
                 .item(&health)
                 .separator()
@@ -3424,12 +3430,22 @@ pub fn run() {
                             }
                         }
                     }
+                    "orb" => {
+                        let _ = kairo_shell::show_orb(app);
+                    }
                     "quit" => {
                         app.exit(0);
                     }
                     _ => {}
                 })
                 .build(app)?;
+
+            // Kairo windows: orb visible, dashboard hidden, overlay on demand.
+            kairo_shell::setup(app.handle());
+            // First run still needs the setup screen, which lives in the dashboard.
+            if configured_at_launch.is_none() {
+                let _ = kairo_shell::show_dashboard(app.handle());
+            }
 
             // Create native macOS overlay panel
             #[cfg(target_os = "macos")]
@@ -3495,6 +3511,13 @@ pub fn run() {
             toggle_overlay,
             hide_overlay,
             get_overlay_conversation,
+            kairo_shell::kairo_ui_endpoint,
+            kairo_shell::kairo_show_dashboard,
+            kairo_shell::kairo_show_orb,
+            kairo_shell::kairo_orb_layout,
+            kairo_shell::kairo_overlay_show,
+            kairo_shell::kairo_overlay_hide,
+            kairo_shell::kairo_overlay_hit_regions,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Kairo Desktop")
