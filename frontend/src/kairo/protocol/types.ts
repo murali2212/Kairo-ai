@@ -82,6 +82,13 @@ export interface TaskUpdate {
   detail?: string;
 }
 
+export interface KeyRequest {
+  id: string;
+  provider: string;
+  label: string;
+  replace: boolean;
+}
+
 export interface ConfirmRequest {
   id: string;
   prompt: string;
@@ -112,8 +119,9 @@ export interface EventPayloads {
   'guardian.panic': Record<string, never>;
   'tasks.update': TaskUpdate;
   'ui.draw': { commands: DrawCommand[]; replace: boolean };
-  /** ``view``/``provider`` are an Eyes extension used for the secure key box. */
-  'ui.open_dashboard': { view?: string; provider?: string };
+  'ui.open_dashboard': Record<string, never>;
+  /** Open the secure API-key box in the dashboard; answered with ``keys.set``. */
+  'ui.key_request': KeyRequest;
   'models.changed': { roles: Record<string, string[]> };
 }
 

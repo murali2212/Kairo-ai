@@ -262,7 +262,7 @@ describe('KairoClient', () => {
     sock.open();
     sock.welcome();
     vi.advanceTimersByTime(1000);
-    expect(sock.sent.at(-1)).toEqual({ type: 'ping' });
+    expect(sock.sent[sock.sent.length - 1]).toEqual({ type: 'ping' });
     sock.push({ type: 'pong' });
     vi.advanceTimersByTime(1000);
     expect(client.status).toBe('open');

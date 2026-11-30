@@ -17,6 +17,7 @@ import { OptInModal } from './components/OptInModal';
 import { UpdateChecker } from './components/Desktop/UpdateChecker';
 import { track, hashId } from './lib/analytics';
 import { offerAnalyticsChoice } from './lib/analytics-invitation';
+import { KairoBridge } from './kairo/dashboard/KairoBridge';
 
 export default function App() {
   const [setupDone, setSetupDone] = useState(!isTauri());
@@ -203,6 +204,7 @@ export default function App() {
         </Route>
       </Routes>
       <Toaster position="bottom-right" />
+      {isTauri() && <KairoBridge />}
       {commandPaletteOpen && <CommandPalette />}
       {optInModalOpen && (
         <OptInModal onClose={() => setOptInModalOpen(false)} />

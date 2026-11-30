@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClickGesture } from './gesture';
 
-let single: ReturnType<typeof vi.fn>;
-let double: ReturnType<typeof vi.fn>;
-let drag: ReturnType<typeof vi.fn>;
+let single: ReturnType<typeof vi.fn<() => void>>;
+let double: ReturnType<typeof vi.fn<() => void>>;
+let drag: ReturnType<typeof vi.fn<() => void>>;
 let g: ClickGesture;
 
 function click(x: number, y: number, t: number, hold = 60) {
@@ -13,9 +13,9 @@ function click(x: number, y: number, t: number, hold = 60) {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  single = vi.fn();
-  double = vi.fn();
-  drag = vi.fn();
+  single = vi.fn<() => void>();
+  double = vi.fn<() => void>();
+  drag = vi.fn<() => void>();
   g = new ClickGesture({ onSingle: single, onDouble: double, onDragStart: drag });
 });
 

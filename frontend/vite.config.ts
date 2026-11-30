@@ -48,6 +48,12 @@ export default defineConfig({
     // Preserve the Vite 6 browser baseline for existing desktop webviews.
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
     rolldownOptions: {
+      // Kairo windows: dashboard (index), orb and overlay are separate pages.
+      input: {
+        main: path.resolve(import.meta.dirname, 'index.html'),
+        orb: path.resolve(import.meta.dirname, 'orb.html'),
+        overlay: path.resolve(import.meta.dirname, 'overlay.html'),
+      },
       output: {
         codeSplitting: {
           groups: [
