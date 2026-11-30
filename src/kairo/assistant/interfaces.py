@@ -126,19 +126,22 @@ class GuardianEngine(Protocol):
 
 
 @dataclass(slots=True)
+class ToolCallRequest:
+    id: str
+    name: str  # canonical tool name, e.g. "windows.place"
+    arguments: dict[str, Any]
+
+
+@dataclass(slots=True)
 class ChatMessage:
     role: str  # system | user | assistant | tool
     content: str
     name: str = ""
     tool_call_id: str = ""
     images: list[bytes] = field(default_factory=list)  # PNG bytes for vision
-
-
-@dataclass(slots=True)
-class ToolCallRequest:
-    id: str
-    name: str  # canonical tool name, e.g. "windows.place"
-    arguments: dict[str, Any]
+    tool_calls: list[ToolCallRequest] = field(
+        default_factory=list
+    )  # assistant turns that called tools
 
 
 @dataclass(slots=True)
