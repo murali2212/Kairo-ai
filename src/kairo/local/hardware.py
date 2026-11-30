@@ -106,6 +106,14 @@ class HardwareReport:
 # ---------------------------------------------------------------------------
 
 
+def _host_onnx_providers() -> list[str] | None:
+    try:
+        import onnxruntime  # type: ignore[import-not-found]
+    except ImportError:
+        return None
+    return list(onnxruntime.get_available_providers())
+
+
 class Probe:
     """Side-effect boundary. Tests replace ``run``/``nvml``/``platform`` etc."""
 
@@ -119,8 +127,14 @@ class Probe:
         exists: Callable[[str], bool] | None = None,
         disk_path: str | None = None,
         machine: str | None = None,
+        onnx_providers: Callable[[], list[str] | None] | None = None,
     ) -> None:
         self.platform = sys_platform or sys.platform
+        # Only consult this Python's onnxruntime when probing this machine; a
+        # simulated platform must not see the host's packages.
+        self._onnx = onnx_providers or (
+            _host_onnx_providers if sys_platform is None else (lambda: None)
+        )
         self._run = run
         self._nvml = nvml
         self._psutil = psutil_mod
@@ -145,6 +159,10 @@ class Probe:
         return self.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command", script]
         )
+
+    def onnx_providers(self) -> list[str] | None:
+        """ONNX Runtime execution providers, or None if onnxruntime is absent."""
+        return self._onnx()
 
     def nvml(self) -> Any:
         if self._nvml is not None:
@@ -372,17 +390,13 @@ def _cpu_name(probe: Probe) -> str:
 def _directml(probe: Probe, gpus: list[GPU]) -> dict[str, Any]:
     if probe.platform != "win32":
         return {"available": False, "reason": "DirectML is Windows-only"}
-    try:
-        import onnxruntime  # type: ignore[import-not-found]
-
-        provs = list(onnxruntime.get_available_providers())
+    provs = probe.onnx_providers()
+    if provs is not None:
         return {
             "available": "DmlExecutionProvider" in provs,
             "reason": "onnxruntime",
             "providers": provs,
         }
-    except ImportError:
-        pass
     root = os.environ.get("SystemRoot", r"C:\Windows")
     has_dll = probe.exists(os.path.join(root, "System32", "DirectML.dll"))
     has_gpu = any(g.vendor in ("nvidia", "amd", "intel", "qualcomm") for g in gpus)

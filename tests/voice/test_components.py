@@ -424,7 +424,12 @@ def test_provider_factory_availability_and_builds() -> None:
     assert f.available(DEFAULT_PROFILES["cloud-fast"]) == (True, "")
     assert f.available(DEFAULT_PROFILES["local-gpu"])[0] is False
     ok, why = f.available(DEFAULT_PROFILES["local-cpu"])
-    assert not ok and "model_dir" in why
+    import importlib.util
+
+    # Without sherpa-onnx the profile is unavailable for that reason; with it,
+    # for want of a configured model directory.
+    expected = "model_dir" if importlib.util.find_spec("sherpa_onnx") else "sherpa-onnx"
+    assert not ok and expected in why
     assert type(f.stt("deepgram")).__name__ == "DeepgramSTT"
     assert type(f.tts("elevenlabs")).__name__ == "ElevenLabsTTS"
     assert type(f.tts("cartesia")).__name__ == "CartesiaTTS"

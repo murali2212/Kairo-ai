@@ -76,6 +76,10 @@ class AssistantConfig:
     ipc: bool = True
     voice: bool = True
     orb: bool = True  # start the desktop orb (Windows, when OrbPopup.exe is built)
+    # Kairo's own streaming voice engine (kairo.voice). Off until configured: today
+    # the desktop orb listens and speaks with Windows speech, and both at once would
+    # fight over the mic and speak every reply twice.
+    voice_engine: bool = False
     confirm_timeout_s: float = 30.0
     tool_timeout_s: float = 20.0
     ack_threshold_ms: float = 1500.0
@@ -523,7 +527,15 @@ def build_kairo(
             "reflex": None if isinstance(r, NullReflex) else r,
         },
     )
-    v = pick("voice", voice, "voice", "build_voice", TextVoice())
+    if fake or cfg.voice_engine:
+        v = pick("voice", voice, "voice", "build_voice", TextVoice())
+    elif voice is not None:
+        v = pick("voice", voice, "voice", "build_voice", TextVoice())
+    else:
+        v = TextVoice()
+        status["voice"] = SubsystemStatus(
+            "fallback", "voice_engine is off (the desktop orb handles speech)"
+        )
     if not cfg.voice:
         status["voice"] = SubsystemStatus("disabled")
 

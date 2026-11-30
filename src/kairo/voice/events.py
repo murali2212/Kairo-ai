@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 PublishFn = Callable[[Any, Mapping[str, Any]], Awaitable[Any] | Any]
 LEVEL_INTERVAL_MS = 1000.0 / 30.0
-PROFILE_TOPIC = "voice.profile_changed"  # not in Topic yet; see report
+PROFILE_TOPIC = Topic.VOICE_PROFILE.value
 
 
 class VoicePublisher:
