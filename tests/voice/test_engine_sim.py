@@ -32,7 +32,10 @@ async def test_wake_turn_reply_barge_in_and_trimmed_history() -> None:
 
     await run(engine, handler)
 
-    assert finals(got) == ["open spotify and play some music", "actually play jazz instead"]
+    assert finals(got) == [
+        "open spotify and play some music",
+        "actually play jazz instead",
+    ]
     keys = bus.keys()
     assert keys[:2] == ["voice.wake", "voice.listening"]
     assert "voice.partial" in keys and keys.index("voice.final") < keys.index(
@@ -48,7 +51,7 @@ async def test_wake_turn_reply_barge_in_and_trimmed_history() -> None:
     # 250 + 150 ms of the onset, and stays silent afterwards.
     sink = engine.sink
     assert isinstance(sink, FakeAudioSink)
-    (t_barge, barge), = bus.of("voice.barge_in")
+    ((t_barge, barge),) = bus.of("voice.barge_in")
     assert 4250 <= t_barge <= 4400
     assert sink.audio_end_ms() <= 4000 + 250 + 150
     assert sink.is_playing(3999.0) and not sink.is_playing(4400.0)
@@ -59,10 +62,10 @@ async def test_wake_turn_reply_barge_in_and_trimmed_history() -> None:
     reply_words = REPLY.split()
     assert 0 < len(heard) < len(reply_words)
     assert heard == reply_words[: len(heard)]
-    played_ms = (sink.audio_end_ms() - sink.timeline[0].start_ms)
+    played_ms = sink.audio_end_ms() - sink.timeline[0].start_ms
     assert len(heard) == int((played_ms + 150) // 300)  # midpoint rule, 300 ms per word
     assert engine.spoken_text() == barge["heard"]
-    (_, end), = bus.of("voice.speaking_end")
+    ((_, end),) = bus.of("voice.speaking_end")
     assert end["interrupted"] is True and end["heard"] == barge["heard"]
 
     # The interrupting speech became the next turn.
@@ -86,7 +89,7 @@ async def test_backchannel_does_not_interrupt_but_long_speech_does() -> None:
     await run(engine, handler)
     assert finals(got) == ["what time is it"]
     assert bus.of("voice.barge_in") == []
-    (_, end), = bus.of("voice.speaking_end")
+    ((_, end),) = bus.of("voice.speaking_end")
     assert end["interrupted"] is False
     assert end["heard"] == "It is three thirty in the afternoon right now."
 
@@ -107,15 +110,22 @@ async def test_backchannel_does_not_interrupt_but_long_speech_does() -> None:
         ("hi", 160, False, False),  # under 250 ms of speech
     ],
 )
-async def test_barge_in_matrix(said: str, speech_ms: float, interrupts: bool, hard: bool) -> None:
+async def test_barge_in_matrix(
+    said: str, speech_ms: float, interrupts: bool, hard: bool
+) -> None:
     bus = Bus()
-    segs = audio(("s", 600), ("t", 600), ("s", 1500), ("t", speech_ms, 300), ("s", 3500))
+    segs = audio(
+        ("s", 600), ("t", 600), ("s", 1500), ("t", speech_ms, 300), ("s", 3500)
+    )
     engine = make(segs, ["tell me a story", said], bus=bus, wake_at_ms=[300])
-    engine.profiles.stt().ms_per_word = 200.0 if said != "hi" else 150.0
+    # "hi" is revealed early; "shut up" arrives as one partial
+    engine.profiles.stt().ms_per_word = {"hi": 150.0, "shut up": 100.0}.get(said, 200.0)
 
     async def handler(t: Transcript) -> None:
         if t.text == "tell me a story":
-            await engine.speak("Once upon a time there was a small robot who loved music.")
+            await engine.speak(
+                "Once upon a time there was a small robot who loved music."
+            )
 
     await run(engine, handler)
     barges = bus.of("voice.barge_in")
@@ -123,14 +133,18 @@ async def test_barge_in_matrix(said: str, speech_ms: float, interrupts: bool, ha
     if interrupts:
         assert barges[0][1]["hard"] is hard
         onset = 600 + 600 + 1500
-        assert engine.sink.audio_end_ms() <= onset + 250 + 150
+        # a long backchannel is only known to be one at 600 ms of speech
+        budget = (600 if said == "yeah" else 250) + 150
+        assert engine.sink.audio_end_ms() <= onset + budget
 
 
 @pytest.mark.asyncio
 async def test_hold_to_talk_release_ends_turn_immediately() -> None:
     bus = Bus()
     segs = audio(("s", 200), ("t", 1000), ("s", 3000))
-    engine = make(segs, ["set a timer for five minutes"], bus=bus, config={"mode": "hold"})
+    engine = make(
+        segs, ["set a timer for five minutes"], bus=bus, config={"mode": "hold"}
+    )
     got: list[Transcript] = []
     await engine.start(got.append)
     await engine.ptt_press()
@@ -142,7 +156,7 @@ async def test_hold_to_talk_release_ends_turn_immediately() -> None:
     await engine._input_task
     await engine.stop()
     assert finals(got) == ["set a timer for five minutes"]
-    (t_final, _), = bus.of("voice.final")
+    ((t_final, _),) = bus.of("voice.final")
     assert t_final - released <= 80  # STT finalize only, no silence wait
 
 
@@ -150,10 +164,18 @@ async def test_hold_to_talk_release_ends_turn_immediately() -> None:
 async def test_follow_up_window_needs_no_wake_word() -> None:
     bus = Bus()
     segs = audio(
-        ("s", 300), ("t", 600), ("s", 1500), ("t", 600), ("s", 1200), ("s", 9000), ("t", 600),
+        ("s", 300),
+        ("t", 600),
+        ("s", 1500),
+        ("t", 600),
+        ("s", 1200),
+        ("s", 9000),
+        ("t", 600),
         ("s", 1500),
     )
-    engine = make(segs, ["first question", "second question", "third"], bus=bus, wake_at_ms=[100])
+    engine = make(
+        segs, ["first question", "second question", "third"], bus=bus, wake_at_ms=[100]
+    )
     got: list[Transcript] = []
     await run(engine, got.append)
     # second turn came within 8 s of the first, the third came too late
@@ -167,7 +189,15 @@ async def test_follow_up_window_needs_no_wake_word() -> None:
 @pytest.mark.asyncio
 async def test_conversation_mode_and_exit_phrase() -> None:
     bus = Bus()
-    segs = audio(("s", 200), ("t", 400), ("s", 900), ("t", 400), ("s", 900), ("t", 400), ("s", 900))
+    segs = audio(
+        ("s", 200),
+        ("t", 400),
+        ("s", 900),
+        ("t", 400),
+        ("s", 900),
+        ("t", 400),
+        ("s", 900),
+    )
     engine = make(
         segs, ["hello there", "that's all", "ignored"], bus=bus,
         config={"mode": "conversation", "follow_up_s": 0},
@@ -175,7 +205,7 @@ async def test_conversation_mode_and_exit_phrase() -> None:
     got: list[Transcript] = []
     await run(engine, got.append)
     assert finals(got) == ["hello there", "that's all"]
-    assert engine.mode == "conversation" or engine.mode == "wake"
+    assert engine.mode == "wake"
 
 
 @pytest.mark.asyncio
@@ -183,10 +213,10 @@ async def test_dictation_returns_cleaned_text() -> None:
     bus = Bus()
     segs = audio(("s", 100), ("t", 1200), ("s", 2000))
     out: list[str] = []
+    script = ["um so I I think we should uh ship it"]
     engine = make(
-        segs, ["um so I I think we should uh ship it"], bus=bus, config={"mode": "hold"},
-        on_dictation=out.append,
-    )  # fmt: skip
+        segs, script, bus=bus, config={"mode": "hold"}, on_dictation=out.append
+    )
     handled: list[Transcript] = []
     await engine.start(handled.append)
     await engine.dictation_press()
@@ -205,10 +235,13 @@ async def test_level_events_are_throttled_to_30hz() -> None:
     engine = make(audio(("t", 2000)), [], bus=bus, config={"mode": "hold"})
     await run(engine, lambda t: None)
     levels = bus.of("voice.level")
-    assert 55 <= len(levels) <= 61  # 2 s at <= 30 Hz
+    assert 45 <= len(levels) <= 61  # 2 s at <= 30 Hz (20 ms frames -> 25 Hz)
     gaps = [b[0] - a[0] for a, b in zip(levels, levels[1:])]
     assert min(gaps) >= 1000 / 30 - 1e-6
-    assert all(0.0 <= p["level"] <= 1.0 for _, p in levels) and levels[-1][1]["level"] > 0.5
+    assert (
+        all(0.0 <= p["level"] <= 1.0 for _, p in levels)
+        and levels[-1][1]["level"] > 0.5
+    )
 
 
 @pytest.mark.asyncio

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass, field
 from typing import Any, AsyncIterator
 
@@ -41,7 +40,9 @@ def audio(*segments: tuple[str, float] | tuple[str, float, float]) -> Any:
     return parts
 
 
-async def tokens(engine: KairoVoice, text: str, delay_ms: float = 10.0) -> AsyncIterator[str]:
+async def tokens(
+    engine: KairoVoice, text: str, delay_ms: float = 10.0
+) -> AsyncIterator[str]:
     for word in text.split(" "):
         await engine.clock.sleep(delay_ms)
         yield word + " "
@@ -51,13 +52,17 @@ async def run(engine: KairoVoice, handler: Any) -> None:
     await engine.start(handler)
     assert engine._input_task is not None
     await engine._input_task
-    for _ in range(3):  # let spawned tasks finish
-        await asyncio.gather(*list(engine._tasks), return_exceptions=True)
+    for _ in range(500):  # keep virtual time moving until spawned work is done
+        if not any(not t.done() for t in engine._tasks):
+            break
+        await engine.clock.advance(20)
     await engine.stop()
 
 
 def make(segments: list[Any], script: list[str], *, bus: Bus, **kw: Any) -> KairoVoice:
-    engine = build_voice(fake=True, fake_audio=segments, fake_script=script, publish=bus.publish, **kw)
+    engine = build_voice(
+        fake=True, fake_audio=segments, fake_script=script, publish=bus.publish, **kw
+    )
     bus.clock = engine.clock
     return engine
 

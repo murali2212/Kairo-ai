@@ -92,7 +92,7 @@ class KairoVoice:
         self.on_speculative = on_speculative
         self.on_speculative_cancel = on_speculative_cancel
         self.mode = config.mode
-        self._base_mode = config.mode
+        self._base_mode = config.mode if config.mode != "conversation" else "wake"
         self._handler: TranscriptHandler | None = None
         self._input_task: asyncio.Task[None] | None = None
         self._tasks: set[asyncio.Task[Any]] = set()
@@ -261,8 +261,7 @@ class KairoVoice:
             return
         if now - turn.started_ms >= self.cfg.turn.no_speech_timeout_ms:
             self._turn = None
-            self._spawn(turn.cancel())
-            self.events.emit(Topic.LISTENING, {"on": False, "turn_id": turn.turn_id})
+            self._spawn(turn.cancel())  # _finish_turn reports LISTENING off
 
     def _new_turn(
         self, trigger: str, *, manual: bool, detect: bool = True
