@@ -1,0 +1,29 @@
+Kairo
+Copyright 2026 Murali (github.com/murali2212). Creator and maintainer.
+
+Kairo is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+-------------------------------------------------------------------------------
+Third-party software and attributions
+-------------------------------------------------------------------------------
+
+This product includes software derived from OpenJarvis
+(https://github.com/open-jarvis/OpenJarvis), Copyright the OpenJarvis
+contributors, licensed under the Apache License, Version 2.0.
+Modifications by Kairo: the code under src/kairo/, rust/, frontend/, tests/,
+scripts/, deploy/, configs/ and examples/ that originates from OpenJarvis
+(import base commit 2690630ad33ed4295d42e058faea3f18f68a25b4, 2026-11-30) was
+renamed and rebranded to Kairo, upstream telemetry endpoints were removed, and
+it has since been modified and extended. The new Kairo assistant layer
+(src/kairo/assistant, voice, reflex, router, hands, guardian, models, eyes,
+extend, local) is original work.
+
+Ideas and behaviour patterns are adapted from atticus-mac
+(https://github.com/SaarthurR/atticus-mac), Copyright (c) 2026 SaarthurR,
+MIT License.
+
+Speech components (optional, installed separately) include:
+  - Pipecat Smart Turn (BSD-2-Clause), Silero VAD (MIT),
+    openWakeWord (Apache-2.0), sherpa-onnx (Apache-2.0),
+    Kyutai models (code MIT/Apache-2.0, weights CC-BY 4.0).
+Each retains its own license; see the respective projects.

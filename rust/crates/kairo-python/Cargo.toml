@@ -1,0 +1,32 @@
+[package]
+name = "kairo-python"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "kairo_rust"
+crate-type = ["cdylib"]
+
+[dependencies]
+kairo-core = { path = "../kairo-core" }
+kairo-engine = { path = "../kairo-engine" }
+kairo-security = { path = "../kairo-security" }
+kairo-tools = { path = "../kairo-tools" }
+kairo-agents = { path = "../kairo-agents" }
+kairo-traces = { path = "../kairo-traces" }
+kairo-telemetry = { path = "../kairo-telemetry" }
+kairo-learning = { path = "../kairo-learning" }
+kairo-mcp = { path = "../kairo-mcp" }
+kairo-sessions = { path = "../kairo-sessions" }
+kairo-workflow = { path = "../kairo-workflow" }
+kairo-skills = { path = "../kairo-skills" }
+kairo-recipes = { path = "../kairo-recipes" }
+kairo-templates = { path = "../kairo-templates" }
+kairo-a2a = { path = "../kairo-a2a" }
+kairo-scheduler = { path = "../kairo-scheduler" }
+pyo3 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+once_cell = { workspace = true }
+parking_lot = { workspace = true }

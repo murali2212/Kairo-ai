@@ -1,0 +1,13 @@
+[package]
+name = "kairo-mcp"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+kairo-core = { path = "../kairo-core" }
+kairo-tools = { path = "../kairo-tools" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true }
