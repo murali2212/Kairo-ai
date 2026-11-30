@@ -3,7 +3,7 @@
 See ``docs/KAIRO_SPEC.md`` section 6.2. Public entry points:
 
 * :func:`build_reflex` -> a :class:`~kairo.assistant.interfaces.ReflexEngine`
-* :func:`build_providers` -> a ``ToolProvider`` for ``answer.math`` / ``answer.convert``
+* :func:`build_providers` -> ``[ToolProvider]`` for ``answer.math`` / ``answer.convert``
 * :class:`StaticAppIndex` -> a simple :class:`~kairo.assistant.interfaces.AppIndex`
 
 Credits: the learn-once-then-replay design, the order-insensitive phrase key,
@@ -52,9 +52,13 @@ def build_reflex(
     )
 
 
-def build_providers(*, fake: bool = False) -> AnswerProvider:
-    """The quick-answer ``ToolProvider`` (pure, so ``fake`` changes nothing)."""
-    return AnswerProvider()
+def build_providers(*, fake: bool = False) -> list[AnswerProvider]:
+    """Tool providers for ``answer.math`` / ``answer.convert``.
+
+    Returns a list, as ``kairo.assistant.tools.ToolRegistry.register_all``
+    expects. The provider is pure, so ``fake`` changes nothing.
+    """
+    return [AnswerProvider()]
 
 
 __all__ = [

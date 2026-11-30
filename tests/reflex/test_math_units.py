@@ -125,11 +125,12 @@ def test_convert_errors() -> None:
 
 
 def _run(action: Action):
-    return asyncio.run(build_providers().run(action))
+    (provider,) = build_providers()
+    return asyncio.run(provider.run(action))
 
 
 def test_provider_specs() -> None:
-    provider = build_providers(fake=True)
+    (provider,) = build_providers(fake=True)
     assert isinstance(provider, ToolProvider)
     assert {s.name for s in provider.specs()} == {"answer.math", "answer.convert"}
 
