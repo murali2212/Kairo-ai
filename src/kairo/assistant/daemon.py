@@ -453,6 +453,8 @@ def build_kairo(
         cfg = config
     else:
         cfg = AssistantConfig.from_mapping(config)
+    if fake and not (isinstance(config, Mapping) and "orb" in config):
+        cfg.orb = False  # fakes never pop up the real desktop orb unless asked to
     bus = EventBus()
     status: dict[str, SubsystemStatus] = {}
     pool: dict[str, Any] = {"fake": fake, "publish": bus.publish, "bus": bus}

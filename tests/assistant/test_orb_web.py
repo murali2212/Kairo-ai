@@ -92,7 +92,10 @@ async def test_rejects_foreign_host_and_origin(core) -> None:  # type: ignore[no
 @pytest.mark.parametrize("text", ["", "   ", "x" * 2001])
 async def test_orb_ask_validates_text(core, text) -> None:  # type: ignore[no-untyped-def]
     r = await _get(
-        core, "/orb/ask", params={"text": text}, headers={"X-Kairo-Token": core.ipc.token}
+        core,
+        "/orb/ask",
+        params={"text": text},
+        headers={"X-Kairo-Token": core.ipc.token},
     )
     assert r.status_code == 400
 
@@ -174,7 +177,9 @@ def test_launcher_is_a_no_op_off_windows_or_without_exe(tmp_path) -> None:  # ty
     assert not OrbLauncher(
         _exe(tmp_path), url="u", token="t", runner=run, platform="linux"
     ).start()
-    assert not OrbLauncher(None, url="u", token="t", runner=run, platform="win32").start()
+    assert not OrbLauncher(
+        None, url="u", token="t", runner=run, platform="win32"
+    ).start()
     assert run.calls == []
 
 
@@ -190,13 +195,28 @@ def test_find_orb_exe_prefers_env_then_config_dir(tmp_path, monkeypatch) -> None
 
 
 @pytest.mark.asyncio
-async def test_daemon_skips_orb_off_windows(tmp_path) -> None:  # type: ignore[no-untyped-def]
+async def test_daemon_starts_orb_only_on_windows_with_exe(
+    tmp_path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    import sys
+
+    monkeypatch.delenv("KAIRO_ORB_EXE", raising=False)
     k = build_kairo(
         fake=True,
         config={"port": 0, "config_dir": str(tmp_path), "voice": False, "orb": True},
     )
     await k.start()
     try:
-        assert k.orb_launcher is None  # Linux: nothing to launch
+        if sys.platform == "win32" and find_orb_exe(tmp_path) is not None:
+            assert k.orb_launcher is not None and k.orb_launcher.started
+        else:
+            assert k.orb_launcher is None  # nothing to launch here
     finally:
         await k.stop()
+    assert k.orb_launcher is None or not k.orb_launcher.started
+
+
+@pytest.mark.asyncio
+async def test_fake_builds_never_start_the_orb_by_default(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    k = build_kairo(fake=True, config={"port": 0, "config_dir": str(tmp_path)})
+    assert k.config.orb is False
