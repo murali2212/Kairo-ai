@@ -380,7 +380,7 @@ async def test_barge_in_trims_history_to_heard_text() -> None:
 
 
 async def test_new_turn_supersedes_old_and_stop_words_cancel() -> None:
-    hub = ScriptedHub([[tok("a")] * 200 + [ChatEvent("done")]], delay=0.01)
+    hub = ScriptedHub([[tok("a")] * 200 + [ChatEvent("done")]], delay=0.05)
     k, _ = stack(hub=hub)
     await started(k)
     first = k.turns.submit("talk forever")
@@ -530,4 +530,67 @@ async def test_reflex_path_latency_budget() -> None:
     assert p95 < 10.0, f"p95={p95:.2f}ms"
     report = k.tracer.latency_report()
     assert report["execute"]["p95"] < 10.0
+    await k.stop()
+
+
+class SwallowingVoice(FakeVoice):
+    """A voice engine that treats cancellation as 'interrupted' and returns normally.
+
+    Real engines commonly do this; it made asyncio drop the turn's cancel
+    (the parent task resumes as if nothing happened), which surfaced on Windows.
+    """
+
+    def __init__(self, *, long_replies: bool = True) -> None:
+        super().__init__()
+        self.swallowed = 0
+        self.long_replies = long_replies  # complete sentences "play" until stopped
+
+    async def speak(self, text, *, interruptible: bool = True) -> None:  # type: ignore[no-untyped-def]
+        self._speaking = True
+        self._stop = asyncio.Event()
+        try:
+            if not isinstance(text, str):
+                async for _chunk in text:
+                    if self._stop.is_set():
+                        break
+            elif not self.long_replies:
+                self.spoken.append(text)
+                return
+            await asyncio.wait_for(self._stop.wait(), 30)  # ends on interrupt()
+        except asyncio.CancelledError:
+            self.swallowed += 1  # swallow, like an interrupted engine
+        finally:
+            self._speaking = False
+
+
+async def test_cancel_wins_even_when_voice_swallows_cancellation() -> None:
+    voice = SwallowingVoice()
+    k, _ = stack(
+        reflex=FakeReflex({"hi": ReflexResult(handled=True, reply="Hello!")}),
+        voice=voice,
+    )
+    await started(k)
+    task = k.turns.submit("hi")
+    await wait_for(lambda: voice.is_speaking)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert voice.swallowed == 1
+    assert k.turns.active_turns == 0
+    await k.stop()
+
+
+async def test_stop_cancels_streaming_answer_when_voice_swallows() -> None:
+    hub = ScriptedHub([[tok("word ")] * 500 + [ChatEvent("done")]], delay=0.05)
+    voice = SwallowingVoice(long_replies=False)
+    k, _ = stack(hub=hub, voice=voice)
+    await started(k)
+    first = k.turns.submit("talk forever")
+    await wait_for(lambda: voice.is_speaking)
+    out = await k.ask("stop")
+    assert out.reply == "Stopped."
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    assert k.turns.active_turns == 0
+    assert voice.swallowed >= 1  # its speech was cut, not played out
     await k.stop()

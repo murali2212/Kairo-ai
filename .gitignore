@@ -134,3 +134,6 @@ oj-debug.*.json
 
 # Kairo generated test reports
 reports/
+
+# Built by desktop/orb/build.cmd on Windows
+desktop/orb/OrbPopup.exe
