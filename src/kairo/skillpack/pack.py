@@ -18,6 +18,7 @@ import logging
 import os
 import sys
 from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -128,6 +129,29 @@ def iter_skill_dirs(root: Path) -> Iterator[Path]:
                 yield grandchild
 
 
+class _CatalogFileFilter(logging.Filter):
+    """Drop the loader's warning about ``external.toml`` (a catalog, not a skill).
+
+    The platform loader treats every top-level ``*.toml`` in a skills folder as
+    a skill manifest; the bundled folder's ``external.toml`` is a catalog of
+    installable skills, so its load failure is expected and not worth a warning.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not any(str(a).endswith(_MARKER) for a in (record.args or ()))
+
+
+@contextmanager
+def _quiet_catalog_file() -> Iterator[None]:
+    loader_logger = logging.getLogger("kairo.skills.loader")
+    flt = _CatalogFileFilter()
+    loader_logger.addFilter(flt)
+    try:
+        yield
+    finally:
+        loader_logger.removeFilter(flt)
+
+
 def read_source_sidecar(skill_dir: Path) -> dict:
     """Parse the ``.source`` provenance TOML (empty dict when absent or bad)."""
     import tomllib
@@ -194,7 +218,8 @@ class SkillPack:
             overlay_dir = (roots[0] if roots else Path.cwd()) / ".no-overlays"
 
         manager = SkillManager(EventBus(), overlay_dir=overlay_dir)
-        manager.discover(paths=roots)
+        with _quiet_catalog_file():
+            manager.discover(paths=roots)
         registered = set(manager.skill_names())
 
         bundled_root = Path(bundled).resolve() if bundled is not None else None

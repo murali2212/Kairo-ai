@@ -35,7 +35,7 @@ MAX_BODY_LINES = 500  # agentskills.io recommendation for SKILL.md
 RESOURCE_DIRS = ("scripts", "references", "assets", "templates")
 LICENSE_NAMES = ("LICENSE", "LICENSE.txt", "LICENSE.md", "COPYING")
 
-_LINK_RE = re.compile(r"\]\(([^)\s#]+)(?:#[^)]*)?\)")
+_LINK_RE = re.compile(r"\]\(([A-Za-z0-9_.:/%~-]+)(?:#[^)]*)?\)")
 _CODE_PATH_RE = re.compile(
     r"`((?:scripts|references|assets|templates)/[A-Za-z0-9_./-]+?)`"
 )

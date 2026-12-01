@@ -1,0 +1,298 @@
+# External skills Kairo can install on request (license-checked 2026-11-30).
+# Nothing here is vendored: every entry installs from its source with the
+# platform importer (`kairo skill install <source>:<name> [--url <repo>]`),
+# which skips scripts/ unless --with-scripts is given and refuses symlinks.
+#
+# Fields: name, source (repo URL), license (SPDX, or "none" when the repo has
+# no license file), install, recommended, vendored, purpose, notes.
+# Rule: recommended = true only for permissive licenses (MIT, Apache-2.0,
+# BSD-*, MIT-0, CC-BY-4.0, CC0-1.0). vendored = true would require a LICENSE
+# file inside skills/<name>/ (enforced by tests/skillpack).
+
+schema_version = 1
+
+[[skill]]
+name = "pdf"
+source = "https://github.com/anthropics/skills"
+license = "Apache-2.0"
+install = "kairo skill install github:pdf --url https://github.com/anthropics/skills"
+recommended = true
+vendored = false
+domain = "documents"
+purpose = "Read, merge, split, fill and OCR PDFs (pypdf, pdfplumber, form scripts)."
+notes = "Per-skill LICENSE.txt is Apache-2.0 at commit e4bb5d9. Scripts need --with-scripts."
+
+[[skill]]
+name = "docx"
+source = "https://github.com/anthropics/skills"
+license = "Apache-2.0"
+install = "kairo skill install github:docx --url https://github.com/anthropics/skills"
+recommended = true
+vendored = false
+domain = "documents"
+purpose = "Create and edit Word documents including tracked changes (OOXML)."
+notes = "1.3 MB with OOXML schemas; install only when needed."
+
+[[skill]]
+name = "xlsx"
+source = "https://github.com/anthropics/skills"
+license = "Apache-2.0"
+install = "kairo skill install github:xlsx --url https://github.com/anthropics/skills"
+recommended = true
+vendored = false
+domain = "documents"
+purpose = "Spreadsheet creation, formulas, recalculation and cleaning."
+notes = "Recalculation script expects LibreOffice."
+
+[[skill]]
+name = "pptx"
+source = "https://github.com/anthropics/skills"
+license = "Apache-2.0"
+install = "kairo skill install github:pptx --url https://github.com/anthropics/skills"
+recommended = true
+vendored = false
+domain = "documents"
+purpose = "Build and edit PowerPoint decks (html2pptx and OOXML workflows)."
+notes = "Heavier tooling (Node + LibreOffice) than Kairo's presentation-builder."
+
+[[skill]]
+name = "canvas-design"
+source = "https://github.com/anthropics/skills"
+license = "Apache-2.0"
+install = "kairo skill install github:canvas-design --url https://github.com/anthropics/skills"
+recommended = true
+vendored = false
+domain = "graphics"
+purpose = "Posters and static visual art as PNG/PDF with a design philosophy step."
+notes = "Bundles fonts (5.6 MB); each font keeps its own OFL license."
+
+[[skill]]
+name = "doc-coauthoring"
+source = "https://github.com/anthropics/skills"
+license = "none"
+install = "kairo skill install github:doc-coauthoring --url https://github.com/anthropics/skills"
+recommended = false
+vendored = false
+domain = "writing"
+purpose = "Structured co-writing workflow for documents."
+notes = "No LICENSE file in its folder or at the repo root: do not redistribute."
+
+[[skill]]
+name = "humanizer"
+source = "https://github.com/NousResearch/hermes-agent"
+license = "MIT"
+install = "kairo skill install hermes:creative/humanizer"
+recommended = true
+vendored = false
+domain = "content"
+purpose = "Remove AI-writing patterns from drafts; pairs with content-creation."
+notes = "Port of github.com/blader/humanizer (MIT, own LICENSE file)."
+
+[[skill]]
+name = "youtube-content"
+source = "https://github.com/NousResearch/hermes-agent"
+license = "MIT"
+install = "kairo skill install hermes:media/youtube-content"
+recommended = true
+vendored = false
+domain = "research"
+purpose = "YouTube transcript to summary, chapters, threads and blog posts."
+notes = "Setup section assumes a Hermes checkout; the transcript script needs youtube-transcript-api."
+
+[[skill]]
+name = "social-media-content-calendar"
+source = "https://github.com/NousResearch/hermes-agent"
+license = "MIT"
+install = "kairo skill install github:social-media-content-calendar --url https://github.com/NousResearch/hermes-agent"
+recommended = true
+vendored = false
+domain = "social"
+purpose = "Multi-platform campaign calendar: briefs, approvals, publishing checks."
+notes = "Lives in optional-skills/, which the hermes resolver does not walk; use the github source."
+
+[[skill]]
+name = "grounded-citations"
+source = "https://github.com/NousResearch/hermes-agent"
+license = "MIT"
+install = "kairo skill install hermes:research/grounded-citations"
+recommended = true
+vendored = false
+domain = "research"
+purpose = "Citation ledger that ties every claim to a fetched source."
+notes = "Script writes to a Hermes home dir; review before --with-scripts."
+
+[[skill]]
+name = "meeting-action-items"
+source = "https://github.com/NousResearch/hermes-agent"
+license = "MIT"
+install = "kairo skill install hermes:productivity/meeting-action-items"
+recommended = true
+vendored = false
+domain = "productivity"
+purpose = "Decisions, owners and tickets from meeting notes."
+notes = "Instructions only."
+
+[[skill]]
+name = "email-inbox-triage"
+source = "https://github.com/NousResearch/hermes-agent"
+license = "MIT"
+install = "kairo skill install hermes:email/email-inbox-triage"
+recommended = true
+vendored = false
+domain = "productivity"
+purpose = "Thread-aware inbox prioritisation with safe reply drafting."
+notes = "References Hermes connector skills (himalaya, google-workspace)."
+
+[[skill]]
+name = "manim-video"
+source = "https://github.com/NousResearch/hermes-agent"
+license = "MIT"
+install = "kairo skill install hermes:creative/manim-video"
+recommended = true
+vendored = false
+domain = "video"
+purpose = "3Blue1Brown-style math and algorithm explainer animations."
+notes = "Needs Manim CE, LaTeX and ffmpeg."
+
+[[skill]]
+name = "social"
+source = "https://github.com/coreyhaines31/marketingskills"
+license = "MIT"
+install = "kairo skill install github:social --url https://github.com/coreyhaines31/marketingskills"
+recommended = true
+vendored = false
+domain = "social"
+purpose = "Organic social strategy: posts, threads, carousels, short-form scripts, listening."
+notes = "High quality; 10 reference files. Expects .agents/product-marketing.md context."
+
+[[skill]]
+name = "content-strategy"
+source = "https://github.com/coreyhaines31/marketingskills"
+license = "MIT"
+install = "kairo skill install github:content-strategy --url https://github.com/coreyhaines31/marketingskills"
+recommended = true
+vendored = false
+domain = "content"
+purpose = "Choose topics and pillars, prioritise what to publish."
+notes = "Same collection as social; 53 marketing skills in total."
+
+[[skill]]
+name = "video"
+source = "https://github.com/coreyhaines31/marketingskills"
+license = "MIT"
+install = "kairo skill install github:video --url https://github.com/coreyhaines31/marketingskills"
+recommended = true
+vendored = false
+domain = "video"
+purpose = "Pick an approach for marketing video (screen recording, avatar, code-generated)."
+notes = "Strategy level; Kairo's video-editing does the actual edit."
+
+[[skill]]
+name = "ffmpeg-skill"
+source = "https://github.com/kajisho5/ffmpeg-skill"
+license = "MIT"
+install = "kairo skill install github:ffmpeg-skill --url https://github.com/kajisho5/ffmpeg-skill"
+recommended = true
+vendored = false
+domain = "video"
+purpose = "FFmpeg editing: cut, reframe, captions, silence removal, loudness, platform checks."
+notes = "Overlaps Kairo's video-editing; repo also holds unrelated dev skills, install by name."
+
+[[skill]]
+name = "video-use"
+source = "https://github.com/browser-use/video-use"
+license = "MIT"
+install = "kairo skill install github:video-use --url https://github.com/browser-use/video-use"
+recommended = true
+vendored = false
+domain = "video"
+purpose = "Conversational editing: transcribe, cut, grade, overlays, burned subtitles."
+notes = "Skill name in frontmatter may differ from the folder; check with kairo skill search."
+
+[[skill]]
+name = "video-editing"
+source = "https://github.com/affaan-m/everything-claude-code"
+license = "MIT"
+install = "kairo skill install github:video-editing --url https://github.com/affaan-m/everything-claude-code"
+recommended = false
+vendored = false
+domain = "video"
+purpose = "Pipeline from raw capture through FFmpeg, Remotion, ElevenLabs, fal.ai."
+notes = "Name clashes with Kairo's bundled video-editing (bundled wins); relies on paid APIs."
+
+[[skill]]
+name = "short-video-distribution"
+source = "https://github.com/affaan-m/everything-claude-code"
+license = "MIT"
+install = "kairo skill install github:short-video-distribution --url https://github.com/affaan-m/everything-claude-code"
+recommended = true
+vendored = false
+domain = "social"
+purpose = "Check a vertical video against TikTok/Shorts/Reels limits and publish with approval."
+notes = "Large repo (1,000+ skill files across translations); install by name only."
+
+[[skill]]
+name = "heygen-video"
+source = "https://github.com/heygen-com/skills"
+license = "MIT"
+install = "kairo skill install github:heygen-video --url https://github.com/heygen-com/skills"
+recommended = false
+vendored = false
+domain = "video"
+purpose = "AI avatar videos through the HeyGen API."
+notes = "Paid third-party service; needs a HeyGen key via keys.request."
+
+[[skill]]
+name = "transcribe"
+source = "https://github.com/openai/skills"
+license = "Apache-2.0"
+install = "kairo skill install github:transcribe --url https://github.com/openai/skills"
+recommended = false
+vendored = false
+domain = "captions"
+purpose = "Transcription with diarization via the OpenAI API."
+notes = "Per-skill LICENSE.txt is Apache-2.0; cloud API, whereas Kairo's captions-subtitles is local."
+
+[[skill]]
+name = "remotion-best-practices"
+source = "https://github.com/remotion-dev/skills"
+license = "none"
+install = "kairo skill install github:remotion-best-practices --url https://github.com/remotion-dev/skills"
+recommended = false
+vendored = false
+domain = "video"
+purpose = "Programmatic video with Remotion (React)."
+notes = "No license file in the skills repo; Remotion itself needs a company license above a size threshold."
+
+[[skill]]
+name = "openmontage"
+source = "https://github.com/calesthio/OpenMontage"
+license = "AGPL-3.0"
+install = "kairo skill install github:ffmpeg --url https://github.com/calesthio/OpenMontage"
+recommended = false
+vendored = false
+domain = "video"
+purpose = "Agentic video production pipeline (140+ skills)."
+notes = "Copyleft (AGPL-3.0): personal use only, never vendor."
+
+[[skill]]
+name = "awesome-claude-skills"
+source = "https://github.com/ComposioHQ/awesome-claude-skills"
+license = "none"
+install = "kairo skill install github:<skill> --url https://github.com/ComposioHQ/awesome-claude-skills"
+recommended = false
+vendored = false
+domain = "directory"
+purpose = "Curated list plus copies of community skills (file-organizer, video-downloader, content-research-writer)."
+notes = "README claims Apache-2.0 but there is no LICENSE file; many entries are copies of other repos."
+
+[[skill]]
+name = "clawhub"
+source = "https://github.com/openclaw/clawhub"
+license = "MIT-0"
+install = "clawhub install <slug>  (then copy into the Kairo skills folder)"
+recommended = false
+vendored = false
+domain = "directory"
+purpose = "OpenClaw's public skill registry; every published skill is MIT-0."
+notes = "Registry has had many flagged/malicious uploads; inspect each skill. The openclaw/skills archive used by Kairo's openclaw resolver returned 404 on 2026-11-30, so `kairo skill install openclaw:...` currently fails."
