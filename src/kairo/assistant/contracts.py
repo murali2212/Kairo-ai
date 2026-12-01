@@ -264,6 +264,7 @@ class Topic(str, Enum):
     SPEAKING_END = "voice.speaking_end"
     BARGE_IN = "voice.barge_in"  # payload {"heard": str}: the words actually played
     VOICE_LEVEL = "voice.level"  # payload {"level": 0..1}, <= 30 Hz
+    VOICE_PROFILE = "voice.profile_changed"  # {"from", "to", "reason"}
     # thinking / acting
     ROUTED = "brain.routed"
     TOKEN = "brain.token"
@@ -643,7 +644,13 @@ TOOL_CATALOG: dict[str, ActionSpec] = {
             "extend.install_repo",
             "Install a GitHub repo as a Kairo tool, skill, or MCP server",
             L2,
-            {"url": "repo url"},
+            {
+                "url": "repo url",
+                "commit": "optional: pin to the inspected commit",
+                "name": "optional: extension name",
+                "allow_scripts": "optional: bool",
+                "force": "optional: bool",
+            },
         ),
         _s("extend.list", "List installed extensions", L0),
         _s("extend.remove", "Uninstall an extension", L2, {"name": "extension"}),

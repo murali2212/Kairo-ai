@@ -62,6 +62,8 @@ Reply: `{"type": "result", "id": 7, "result": ...}` or `{"type": "error", "id": 
 | `ui.open_dashboard` | `{}` | Orb double-click; core rebroadcasts `ui.open_dashboard` |
 | `overlay.done` | `{"id": str}` | Overlay finished/closed a drawing or a teach-me step |
 | `overlay.step` | `{"direction": "next\|back"}` | Teach-me navigation |
+| `models.list` | `{}` | Current role chains and providers (for the chat box's model picker) |
+| `models.switch` | `{"target": "auto" \| "local" \| model, "role": "all" \| role}` | Manual model choice; runs `models.use_cloud` / `models.use_local` / `models.switch` through Guardian |
 | `keys.set` | `{"provider": str, "key": str}` | Secure key entry; **dashboard clients only** (4003 otherwise); the key is never echoed back |
 
 Error codes: 4001 bad request, 4003 forbidden, 4040 unknown method, 5000 internal.

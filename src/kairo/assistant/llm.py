@@ -11,6 +11,7 @@ or the owner barges in.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from dataclasses import dataclass, field
@@ -34,7 +35,7 @@ from kairo.assistant.prompt import (
     tool_call_message,
     tool_result_message,
 )
-from kairo.assistant.speech import Speaker, SpeechStream
+from kairo.assistant.speech import Speaker, SpeechStream, raise_if_cancelling
 from kairo.assistant.tools import ToolRegistry, schemas_for, tools_for_role
 
 logger = logging.getLogger(__name__)
@@ -183,6 +184,7 @@ class BrainLoop:
                 async for ev in self.hub.stream(
                     role, messages, tools=tools, max_tokens=self.max_tokens
                 ):
+                    raise_if_cancelling()
                     if state.interrupted:
                         break
                     if ev.kind == "token" and ev.text:
@@ -204,6 +206,11 @@ class BrainLoop:
                         result.model = ev.model or result.model
                         result.usage = dict(ev.usage)
                         break
+            except asyncio.CancelledError:
+                # Stop/supersede/panic: cut speech now; don't play out the buffer.
+                if speech is not None:
+                    speech.cancel()
+                raise
             finally:
                 if speech is not None:
                     speech.close()
@@ -270,7 +277,9 @@ class BrainLoop:
         out = await self.executor.execute(action)
         result.actions.append(action)
         result.results.append(out)
-        if out.ok and call.name in UNTRUSTED_OUTPUT_TOOLS:
+        if out.ok and (
+            call.name in UNTRUSTED_OUTPUT_TOOLS or call.name.startswith("ext.")
+        ):
             state.tainted = True
         return out
 

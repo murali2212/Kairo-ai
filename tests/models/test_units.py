@@ -435,10 +435,15 @@ def test_import_is_cheap() -> None:
     import subprocess
 
     code = (
-        "import time; t=time.perf_counter(); import kairo.models; "
-        "print((time.perf_counter()-t)*1000)"
+        "import sys, time; t=time.perf_counter(); import kairo.models; "
+        "print((time.perf_counter()-t)*1000); "
+        "print(','.join(m for m in ('httpx', 'keyring', 'numpy') if m in sys.modules))"
     )
     out = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
-    assert float(out.stdout.strip()) < 50.0
+    ms, heavy = (out.stdout.strip().splitlines() + [""])[:2]
+    # Generous wall-clock budget (shared CI runners are slow); the real guard is
+    # that no heavy dependency loads at import time.
+    assert float(ms) < 150.0, ms
+    assert heavy == "", heavy
