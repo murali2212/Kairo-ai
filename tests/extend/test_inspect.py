@@ -286,3 +286,33 @@ def test_setup_py_analysis_and_helpers() -> None:
 def test_kind_enum_values() -> None:
     assert Kind("mcp_server") is Kind.MCP_SERVER
     assert Severity("high") is Severity.HIGH and StepKind("verify_mcp")
+
+
+def test_setup_cfg_poetry_and_script_repos(tmp_path: Path) -> None:
+    from kairo.extend.detect import detect
+    from kairo.extend.detect_python import detect_python
+
+    cfg = tmp_path / "cfg"
+    cfg.mkdir()
+    (cfg / "setup.cfg").write_text(
+        "[metadata]\nname = tool\nversion = 2\n[options]\ninstall_requires =\n    rich\n"
+        "[options.entry_points]\nconsole_scripts =\n    tool = tool.cli:main\n"
+    )
+    (cfg / "pyproject.toml").write_text(
+        '[tool.poetry]\nname = "tool"\n[tool.poetry.dependencies]\npython = "^3.10"\n'
+        'httpx = "*"\n[tool.poetry.scripts]\ntool-p = "tool:p"\n'
+    )
+    info = detect_python(cfg)
+    assert info is not None and info.installable
+    assert info.console_scripts == {"tool-p": "tool:p", "tool": "tool.cli:main"}
+    assert info.dependencies == ["httpx", "rich"]
+    scripts = tmp_path / "scripts"
+    (scripts / "bin").mkdir(parents=True)
+    (scripts / "requirements.txt").write_text("# deps\nrequests>=2\n-e .\n")
+    (scripts / "bin" / "sync.py").write_text("#!/usr/bin/env python\nprint(1)\n")
+    (scripts / "clean.sh").write_text("rm -rf build\n")
+    (scripts / "lib.py").write_text("x = 1\n")
+    facts = detect(scripts)
+    assert sorted(facts.scripts) == ["bin/sync.py", "clean.sh"]
+    assert facts.python is not None and facts.python.dependencies == ["requests>=2"]
+    assert Kind.SCRIPTS in facts.kinds and Kind.PYTHON in facts.kinds
