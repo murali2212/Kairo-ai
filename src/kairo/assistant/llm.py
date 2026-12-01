@@ -277,7 +277,9 @@ class BrainLoop:
         out = await self.executor.execute(action)
         result.actions.append(action)
         result.results.append(out)
-        if out.ok and call.name in UNTRUSTED_OUTPUT_TOOLS:
+        if out.ok and (
+            call.name in UNTRUSTED_OUTPUT_TOOLS or call.name.startswith("ext.")
+        ):
             state.tainted = True
         return out
 

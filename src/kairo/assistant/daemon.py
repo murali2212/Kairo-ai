@@ -550,6 +550,14 @@ def build_kairo(
             if got:
                 registry.register_all(got)
                 loaded.append(package)
+                if package == "extend":
+                    # Installing/removing a repo changes the tools Kairo can use:
+                    # pick them up now instead of after a restart.
+                    def _refresh(_t: str, _p: Any, providers: Any = got) -> None:
+                        for provider in providers:
+                            registry.refresh(provider)
+
+                    bus.subscribe("extend.changed", _refresh)
         status["tools"] = SubsystemStatus(
             "real" if loaded else "fallback", ",".join(loaded) or "built-ins only"
         )

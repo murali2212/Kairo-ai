@@ -88,7 +88,11 @@ def load_mcp_tools_from_config(
     # cheaply from CLI startup paths without dragging in the heavy MCP
     # client stack until something actually wants to discover tools.
     from kairo.mcp.client import MCPClient
-    from kairo.mcp.transport import StdioTransport, StreamableHTTPTransport
+    from kairo.mcp.transport import (
+        StdioTransport,
+        StreamableHTTPTransport,
+        scrubbed_environ,
+    )
     from kairo.tools.mcp_adapter import MCPToolProvider
 
     tools: list["BaseTool"] = []
@@ -106,7 +110,15 @@ def load_mcp_tools_from_config(
             if url:
                 transport = StreamableHTTPTransport(url=url, token=token)
             elif command:
-                transport = StdioTransport(command=[command] + args)
+                if cfg.get("kairo_extension"):
+                    # Third-party server installed by Kairo: never hand it our secrets.
+                    transport = StdioTransport(
+                        command=[command] + args,
+                        env=scrubbed_environ(cfg.get("env")),
+                        cwd=cfg.get("cwd"),
+                    )
+                else:
+                    transport = StdioTransport(command=[command] + args)
             else:
                 logger.warning(
                     "MCP server '%s' has neither 'url' nor 'command' — skipping",

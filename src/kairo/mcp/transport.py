@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import queue
+import re
 import subprocess
 import threading
 import time
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional
 
 from kairo.mcp.protocol import MCPRequest, MCPResponse
 
@@ -58,6 +60,25 @@ class InProcessTransport(MCPTransport):
         """No resources to release."""
 
 
+_SECRET_ENV = re.compile(
+    r"(KEY|TOKEN|SECRET|PASSW(OR)?D|CREDENTIAL|AUTH|COOKIE|SESSION|PRIVATE)",
+    re.IGNORECASE,
+)
+
+
+def scrubbed_environ(extra: Optional[Mapping[str, str]] = None) -> Dict[str, str]:
+    """This process's environment minus anything that looks like a secret.
+
+    Used for MCP servers Kairo installed from third-party repos, so they never
+    inherit API keys or tokens. ``extra`` (the server's own configured env) is
+    added back on top.
+    """
+    env = {k: v for k, v in os.environ.items() if not _SECRET_ENV.search(k)}
+    if extra:
+        env.update({str(k): str(v) for k, v in extra.items()})
+    return env
+
+
 class StdioTransport(MCPTransport):
     """JSON-RPC over stdin/stdout subprocess transport.
 
@@ -73,10 +94,14 @@ class StdioTransport(MCPTransport):
         command: List[str],
         *,
         response_timeout: float = 600.0,
+        env: Optional[Mapping[str, str]] = None,
+        cwd: Optional[str] = None,
     ) -> None:
         if response_timeout <= 0:
             raise ValueError("response_timeout must be positive")
         self._command = command
+        self._env = dict(env) if env is not None else None  # None = inherit
+        self._cwd = cwd
         self._response_timeout = response_timeout
         self._process: Optional[subprocess.Popen[str]] = None
         self._stdout_queue: queue.Queue[Any] = queue.Queue(
@@ -100,6 +125,8 @@ class StdioTransport(MCPTransport):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            env=self._env,
+            cwd=self._cwd,
         )
         self._reader_thread = threading.Thread(
             target=self._read_stdout,

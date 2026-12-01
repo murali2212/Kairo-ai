@@ -220,6 +220,11 @@ class ToolRegistry:
             name = spec.name
             if name in BUILTIN_TOOLS:
                 continue
+            if self._providers.get(name) is provider:
+                if name not in TOOL_CATALOG:
+                    self._extension_specs[name] = spec  # refreshed spec
+                owned.append(name)
+                continue
             if name in self._providers:
                 logger.warning(
                     "tool %s already provided by %r; ignoring %r",
@@ -233,6 +238,20 @@ class ToolRegistry:
                 self._extension_specs[name] = spec
             owned.append(name)
         return owned
+
+    def refresh(self, provider: ToolProvider) -> list[str]:
+        """Re-read ``provider``'s specs: add tools it now offers, drop ones it
+        no longer does (installed/removed extensions). Returns what it owns."""
+        try:
+            current = {s.name for s in provider.specs()}
+        except Exception:
+            logger.exception("provider %r failed to list specs", provider)
+            return []
+        for name, owner in list(self._providers.items()):
+            if owner is provider and name not in current:
+                del self._providers[name]
+                self._extension_specs.pop(name, None)
+        return self.register(provider)
 
     def register_all(self, providers: Iterable[ToolProvider]) -> None:
         for provider in providers:

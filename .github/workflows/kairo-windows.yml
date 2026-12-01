@@ -60,7 +60,8 @@ jobs:
         shell: bash
         run: >
           uv run pytest tests/assistant tests/guardian tests/reflex tests/router
-          tests/hands tests/voice tests/models tests/local -q -p no:cacheprovider -rs
+          tests/hands tests/voice tests/models tests/local tests/extend tests/mcp
+          -q -p no:cacheprovider -rs
           -m "not live and not cloud and not hub and not needs_gpu and not needs_mic"
           --junitxml=reports/windows/junit.xml
 
