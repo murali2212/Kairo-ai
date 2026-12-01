@@ -23,6 +23,7 @@ The cache holds one plain tree per commit:
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -121,22 +122,27 @@ class SourceFetcher:
         )
 
     def _store(self, ref: RepoRef, fetched: FetchedSource) -> FetchedSource:
+        """Publish the snapshot atomically (rename); concurrent fetches share it."""
         base = self._commit_dir(ref, fetched.commit)
-        existing = self.cached(ref, fetched.commit)
-        if existing is not None:
-            _rmtree(fetched.tree.parent)
-            existing.method = fetched.method
-            return existing
-        base.mkdir(parents=True, exist_ok=True)
-        if (base / "tree").exists():
-            _rmtree(base / "tree")
-        shutil.move(str(fetched.tree), str(base / "tree"))
-        _rmtree(fetched.tree.parent)
-        fetched.tree = base / "tree"
-        (base / "source.json").write_text(
+        staging = fetched.tree.parent / "stage"
+        staging.mkdir()
+        shutil.move(str(fetched.tree), str(staging / "tree"))
+        (staging / "source.json").write_text(
             json.dumps(fetched.to_meta(), indent=2), encoding="utf-8"
         )
-        return fetched
+        base.parent.mkdir(parents=True, exist_ok=True)
+        if self.cached(ref, fetched.commit) is None:
+            if base.exists():  # leftover without source.json: unusable
+                _rmtree(base)
+            try:
+                os.rename(staging, base)
+            except OSError:
+                pass  # another fetch published the same commit first
+        existing = self.cached(ref, fetched.commit)
+        if existing is None:
+            raise FetchError("Could not store the downloaded repository")
+        existing.method = fetched.method
+        return existing
 
     # ------------------------------------------------------------------ fetch
     def fetch(self, ref: RepoRef) -> FetchedSource:
