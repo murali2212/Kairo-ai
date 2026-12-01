@@ -131,7 +131,7 @@ def test_tarball_fallback_is_safe(tmp_path: Path) -> None:
     with pytest.raises(FetchError, match="git is not installed"):
         fetcher.fetch(parse_repo_url("https://gitlab.com/a/b"))
     with pytest.raises(FetchError):
-        fetcher.fetch(parse_repo_url(f"file://{tmp_path}", allow_file=True))
+        fetcher.fetch(parse_repo_url(tmp_path.as_uri(), allow_file=True))
 
 
 def test_tarball_fallback_errors(tmp_path: Path) -> None:

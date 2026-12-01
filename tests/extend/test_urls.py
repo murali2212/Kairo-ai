@@ -95,7 +95,7 @@ def test_rejects(url: str) -> None:
 
 
 def test_file_urls_only_with_flag(tmp_path) -> None:  # noqa: ANN001
-    url = f"file://{tmp_path}/my_repo.git"
+    url = (tmp_path / "my_repo.git").as_uri()
     with pytest.raises(RepoUrlError):
         parse_repo_url(url)
     ref = parse_repo_url(url, allow_file=True)
@@ -158,3 +158,12 @@ def test_arbitrary_text_is_safe(text: str) -> None:
     assert ".." not in ref.subdir.split("/")
     assert not ref.owner.startswith("-") and not ref.repo.startswith("-")
     assert not ref.is_local
+
+
+def test_windows_drive_file_urls() -> None:
+    ref = parse_repo_url("file:///C:/Users/me/tools/my_repo", allow_file=True)
+    assert ref.local_path == "C:/Users/me/tools/my_repo"
+    assert ref.clone_url == "file:///C:/Users/me/tools/my_repo"
+    assert ref.repo == "my-repo"
+    with pytest.raises(RepoUrlError):
+        parse_repo_url("file:///C:/Users/../Windows", allow_file=True)

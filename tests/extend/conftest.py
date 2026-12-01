@@ -9,6 +9,8 @@ import shutil
 import subprocess
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 import pytest
 
@@ -85,11 +87,11 @@ def make_repo(base: Path, name: str, files: dict[str, str | bytes]) -> str:
         ["git", "commit", "-q", "-m", "init"],
     ):
         subprocess.run(argv, cwd=repo, check=True, env=env, capture_output=True)
-    return f"file://{repo}"
+    return Path(repo).as_uri()  # file:///C:/... on Windows
 
 
 def head_sha(url: str) -> str:
-    path = url.removeprefix("file://")
+    path = url2pathname(urlsplit(url).path)
     return subprocess.run(
         ["git", "-C", path, "rev-parse", "HEAD"],
         capture_output=True,
