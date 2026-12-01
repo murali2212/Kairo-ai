@@ -36,11 +36,13 @@ def _wasapi(sd: Any, kind: str) -> tuple[Any, Any]:
     """(device, extra_settings) preferring WASAPI shared mode on Windows."""
     if sys.platform != "win32":
         return None, None
-    for idx, api in enumerate(sd.query_hostapis()):
-        if "WASAPI" in api["name"]:
-            dev = api[f"default_{kind}_device"]
+    for api in sd.query_hostapis():
+        if "WASAPI" in str(api.get("name", "")):
+            dev = api.get(f"default_{kind}_device", -1)
+            make = getattr(sd, "WasapiSettings", None)
             # auto_convert lets shared-mode WASAPI accept 16 kHz mono.
-            return (dev if dev >= 0 else None), sd.WasapiSettings(auto_convert=True)
+            extra = make(auto_convert=True) if make is not None else None
+            return (dev if isinstance(dev, int) and dev >= 0 else None), extra
     return None, None
 
 
