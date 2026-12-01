@@ -23,6 +23,7 @@ from .conftest import (
     SKILLS_REPO,
     head_sha,
     needs_git,
+    venv_exe,
 )
 
 pytestmark = needs_git
@@ -84,7 +85,7 @@ async def test_node_postinstall_flagged_not_run(
     npm = next(s for s in plan["steps"] if s["kind"] == "npm_install")
     assert npm["argv"][:2] == ["npm", "ci"] and "--ignore-scripts" in npm["argv"]
     cmd = plan["registrations"][0]["detail"]["commands"]["node-tool"]
-    assert cmd[1].endswith("src/bin/cli.js")
+    assert Path(cmd[1]).as_posix().endswith("src/bin/cli.js")
     assert not any(home.rglob("PWNED"))
     # opting in to scripts removes --ignore-scripts
     _, _, plan2 = await inspect(make_providers, url, allow_scripts=True)
@@ -103,7 +104,7 @@ async def test_mcp_server_detected(make_providers, repo_factory, home) -> None:
     reg = next(r for r in plan["registrations"] if r["kind"] == "mcp_server")
     assert reg["name"] == "ext-echo-mcp"
     assert reg["detail"]["command"] == str(
-        home / "extensions/echo-mcp/venv/bin/echo-mcp"
+        venv_exe(home / "extensions/echo-mcp/venv", "echo-mcp")
     )
     # the MCP launcher is not also registered as a generic command
     assert not any(r["kind"] == "command" for r in plan["registrations"])

@@ -14,7 +14,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from kairo.extend.runner import safe_env
+from kairo.extend.runner import resolve_exe, safe_env
 from kairo.extend.types import McpToolInfo
 from kairo.mcp.client import MCPClient
 from kairo.mcp.transport import StdioTransport
@@ -40,8 +40,9 @@ class SafeStdioTransport(StdioTransport):
         super().__init__(command, response_timeout=response_timeout)
 
     def _start(self) -> None:
+        command = [resolve_exe(self._command[0], self._env), *self._command[1:]]
         self._process = subprocess.Popen(  # noqa: S603 - argv list from the plan
-            self._command,
+            command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

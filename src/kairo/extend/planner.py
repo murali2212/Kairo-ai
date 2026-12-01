@@ -317,8 +317,10 @@ def _subst(token: str, subs: dict[str, str], windows: bool) -> str:
     for key, val in subs.items():
         if token.startswith(key):
             token = val + token[len(key) :]
-            if key == "{venv_bin}" and windows and not token.endswith(".exe"):
-                token += ".exe"
+            if key == "{venv_bin}" and windows:
+                token = token.replace("/", "\\")  # one separator style on Windows
+                if not token.endswith(".exe"):
+                    token += ".exe"
     return token
 
 

@@ -268,3 +268,12 @@ def make_providers(home: Path):
         )
 
     return build
+
+
+def venv_exe(venv: Path, name: str) -> Path:
+    """A console script inside a venv: Scripts\\name.exe on Windows, bin/name elsewhere."""
+    import sys
+
+    if sys.platform == "win32":
+        return venv / "Scripts" / f"{name}.exe"
+    return venv / "bin" / name

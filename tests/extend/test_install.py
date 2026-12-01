@@ -24,6 +24,7 @@ from .conftest import (
     head_sha,
     needs_git,
     needs_uv,
+    venv_exe,
 )
 
 
@@ -120,7 +121,7 @@ async def test_rollback_on_failure_and_on_upgrade(
     bad = await install(ext, url, force=True)
     assert not bad.ok
     assert (home / "extensions/hello-cli/extension.json").read_text() == before
-    assert (home / "extensions/hello-cli/venv/bin/hello-cli").exists()
+    assert venv_exe(home / "extensions/hello-cli/venv", "hello-cli").exists()
     assert not any((home / "extensions" / ".trash").iterdir())
 
 
