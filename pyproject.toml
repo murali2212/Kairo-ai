@@ -71,6 +71,7 @@ voice-local = ["sherpa-onnx>=2.0.3"]
 assistant = [
     "keyring>=25",
     "h2>=4",
+    "pillow>=10",  # thumbnails and quote cards (skills/thumbnails-and-graphics)
 ]
 # Kairo Hands: Windows computer control (installed only on Windows).
 windows = [

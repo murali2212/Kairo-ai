@@ -16,16 +16,16 @@ Design: `docs/KAIRO_SPEC.md`. Try it on Windows: `docs/QUICKSTART-WINDOWS.md`.
 | Extend | `kairo.extend` | inspect/install/list/remove a GitHub repo as tools, skills or MCP server; secrets scrubbed from its servers |
 | Desktop orb + chat box | `desktop/orb`, `assistant/web.py`, `static/chat.html` | Murali's orb, "hey kairo", double-click opens a chat box with a model picker |
 | Safety hardening | `kairo.security.confirm` | inherited `kairo ask` / server agents no longer auto-approve confirmations |
+| Skills | `skills/`, `kairo.skillpack` | 22 first-party skills (video editing, captions, social media, content, thumbnails, research, resource gathering with license checks, screen teaching, power-user, documents, repo install and more) with real FFmpeg/image/download tests; `skills.list`/`skills.use`; the brain injects the top matches. FFmpeg must be installed on the PC |
 
 ## In progress / not started
 | Part | State | Remaining |
 |---|---|---|
-| Skills | branch `feat/skills` (pushed, WIP) | finish `kairo.skillpack` + tests, then merge |
 | On-screen drawing (Eyes) | branch `feat/eyes-desktop` (pushed, WIP) | scope cut: keep ONLY the drawing overlay (arrows/circles/charts/diagrams) and screen capture/OCR; drop its own orb/dashboard windows (the owner's orb + chat box replace them) |
 | QA + red team + final report | not started | independent attack tests on the integrated build; `python scripts/kairo_report.py` |
 
 ## Tests
-Full suite 12,714 passed / 0 failed (Linux). Windows CI (`Kairo on Windows`): runs the assistant layer on a real
+Full suite 12,819 passed / 0 failed (Linux). Windows CI (`Kairo on Windows`): runs the assistant layer on a real
 Windows desktop; the last known failure (a stale test path) is fixed.
 
 ## Working agreement (token budget)
@@ -34,7 +34,6 @@ failures read through annotations only. See "How to resume".
 
 ## How to resume
 1. Say "continue Kairo". Check `date -u` against the usage limit first.
-2. Finish Skills: resume the work on `feat/skills`, `git merge develop`, tests, merge.
-3. Drawing overlay from `feat/eyes-desktop` (see scope above).
-4. QA/red team, then the report.
-5. Laptop checklist: tests marked `windows_only`, `needs_gpu`, `needs_mic`; try the orb with a real mic.
+2. Drawing overlay from `feat/eyes-desktop` (see scope above).
+3. QA/red team, then the report.
+4. Laptop checklist: tests marked `windows_only`, `needs_gpu`, `needs_mic`; try the orb with a real mic.

@@ -3181,6 +3181,7 @@ afm = [
 assistant = [
     { name = "h2" },
     { name = "keyring" },
+    { name = "pillow" },
 ]
 browser = [
     { name = "playwright" },
@@ -3498,6 +3499,7 @@ requires-dist = [
     { name = "openwakeword", marker = "extra == 'voice-engine'", specifier = ">=0.6" },
     { name = "pdfplumber", marker = "extra == 'memory-pdf'", specifier = ">=0.10" },
     { name = "pdfplumber", marker = "extra == 'pdf'", specifier = ">=0.10" },
+    { name = "pillow", marker = "extra == 'assistant'", specifier = ">=10" },
     { name = "playwright", marker = "extra == 'browser'", specifier = ">=1.40" },
     { name = "polars", marker = "extra == 'framework-comparison'", specifier = ">=1.0" },
     { name = "posthog", specifier = ">=3.0" },
