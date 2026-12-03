@@ -25,25 +25,34 @@ from typing import Any, Callable, Sequence
 logger = logging.getLogger(__name__)
 
 EXE_NAME = "OrbPopup.exe"
+OVERLAY_EXE_NAME = "KairoOverlay.exe"
 SHOW_MIN_INTERVAL_S = 3.0
 Runner = Callable[..., Any]
 
 
-def find_orb_exe(config_dir: Path | None = None) -> Path | None:
-    """$KAIRO_ORB_EXE, then <config dir>/orb, then the source tree's desktop/orb."""
+def _find_exe(
+    env_var: str, folder: str, name: str, config_dir: Path | None
+) -> Path | None:
+    """``$env_var``, then ``<config dir>/<folder>``, then the source tree."""
     candidates: list[Path] = []
-    env = os.environ.get("KAIRO_ORB_EXE")
+    env = os.environ.get(env_var)
     if env:
         candidates.append(Path(env).expanduser())
     if config_dir is not None:
-        candidates.append(config_dir / "orb" / EXE_NAME)
-    candidates.append(
-        Path(__file__).resolve().parents[3] / "desktop" / "orb" / EXE_NAME
-    )
+        candidates.append(config_dir / folder / name)
+    candidates.append(Path(__file__).resolve().parents[3] / "desktop" / folder / name)
     for path in candidates:
         if path.is_file():
             return path
     return None
+
+
+def find_orb_exe(config_dir: Path | None = None) -> Path | None:
+    return _find_exe("KAIRO_ORB_EXE", "orb", EXE_NAME, config_dir)
+
+
+def find_overlay_exe(config_dir: Path | None = None) -> Path | None:
+    return _find_exe("KAIRO_OVERLAY_EXE", "overlay", OVERLAY_EXE_NAME, config_dir)
 
 
 class OrbLauncher:
@@ -56,8 +65,12 @@ class OrbLauncher:
         runner: Runner = subprocess.Popen,
         platform: str = sys.platform,
         clock: Callable[[], float] = time.monotonic,
+        start_args: Sequence[str] = ("--background",),
+        label: str = "desktop orb",
     ) -> None:
         self.exe = exe
+        self.start_args = tuple(start_args)
+        self.label = label
         self.url = url
         self.token = token
         self._run = runner
@@ -83,7 +96,7 @@ class OrbLauncher:
         """Close any older orb, then start a hidden one that talks to this Kairo."""
         if not self.enabled:
             if sys.platform == "win32" and self.exe is None:
-                logger.info("desktop orb not found (build desktop/orb with build.cmd)")
+                logger.info("%s not found (build it with its build.cmd)", self.label)
             return False
         try:
             old = self._spawn(["--exit"])
@@ -91,12 +104,12 @@ class OrbLauncher:
             if callable(wait):
                 wait(timeout=5)
             env = {**os.environ, "KAIRO_URL": self.url, "KAIRO_UI_TOKEN": self.token}
-            self._spawn(["--background"], env=env)  # don't wait: it keeps running
+            self._spawn(list(self.start_args), env=env)  # don't wait: it keeps running
         except Exception:
-            logger.exception("could not start the desktop orb")
+            logger.exception("could not start the %s", self.label)
             return False
         self.started = True
-        logger.info("desktop orb started (%s)", self.exe)
+        logger.info("%s started (%s)", self.label, self.exe)
         return True
 
     def show(self) -> None:

@@ -80,6 +80,7 @@ class AssistantConfig:
     # the desktop orb listens and speaks with Windows speech, and both at once would
     # fight over the mic and speak every reply twice.
     voice_engine: bool = False
+    overlay: bool = True  # start the on-screen drawing overlay (Windows, when built)
     confirm_timeout_s: float = 30.0
     tool_timeout_s: float = 20.0
     ack_threshold_ms: float = 1500.0
@@ -243,6 +244,7 @@ class Kairo:
         bus.subscribe(VOICE_TOPICS, self.orb.on_voice_event, name="orb.voice")
         self.ipc: IPCServer | None = None
         self.orb_launcher: Any = None
+        self.overlay_launcher: Any = None
         self.started_at = 0.0
         self.running = False
         self._stop_event: asyncio.Event | None = None
@@ -275,6 +277,8 @@ class Kairo:
             await self.ipc.start()
             if self.config.orb:
                 self._start_orb()
+            if self.config.overlay:
+                self._start_overlay()
         self.started_at = time.time()
         self.running = True
         _current = self
@@ -289,6 +293,8 @@ class Kairo:
         self.broker.cancel_all()
         if self.orb_launcher is not None:
             self.orb_launcher.stop()
+        if self.overlay_launcher is not None:
+            self.overlay_launcher.stop()
         if self.ipc is not None:
             await self.ipc.stop()
         try:
@@ -314,6 +320,20 @@ class Kairo:
             self.orb_launcher = launcher
             # Kairo talking on its own (announcements, task results) shows the orb too.
             self.bus.subscribe(Topic.SPEAKING_START, lambda _t, _p: launcher.show())
+
+    def _start_overlay(self) -> None:
+        from kairo.assistant.orb_launcher import OrbLauncher, find_overlay_exe
+
+        assert self.ipc is not None
+        launcher = OrbLauncher(
+            find_overlay_exe(self.config.resolved_config_dir()),
+            url=f"http://127.0.0.1:{self.ipc.port}",
+            token=self.ipc.token or "",
+            start_args=(),
+            label="screen overlay",
+        )
+        if launcher.start():
+            self.overlay_launcher = launcher
 
     def request_stop(self) -> None:
         if self._stop_event is not None:
@@ -470,6 +490,8 @@ def build_kairo(
         cfg = AssistantConfig.from_mapping(config)
     if fake and not (isinstance(config, Mapping) and "orb" in config):
         cfg.orb = False  # fakes never pop up the real desktop orb unless asked to
+    if fake and not (isinstance(config, Mapping) and "overlay" in config):
+        cfg.overlay = False  # ...or the screen overlay
     bus = EventBus()
     status: dict[str, SubsystemStatus] = {}
     pool: dict[str, Any] = {"fake": fake, "publish": bus.publish, "bus": bus}
