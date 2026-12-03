@@ -1,9 +1,11 @@
 """The Python drawing toolkit and the C# overlay must agree on the wire format.
 
-desktop/overlay/KairoOverlay.cs reads: points[0..3] (two corners) for arrow, circle,
-box, highlight, text, step, chart and diagram, a flat point list for path, data.{index,total,text} for step,
-data.{type,title,labels,series[].{name,values}} for chart, and
-data.{nodes[].{id,label,x,y}, edges[].{from,to,label}} for diagram.
+desktop/overlay/KairoOverlay.cs reads:
+- points[0..3] (two corners) for arrow, circle, box, highlight, text, step, chart
+  and diagram, and a flat point list for path;
+- data.{index,total,text} for step;
+- data.{type,title,labels,series[].{name,values}} for chart;
+- data.{nodes[].{id,label,x,y}, edges[].{from,to,label}} for diagram.
 """
 
 from __future__ import annotations
