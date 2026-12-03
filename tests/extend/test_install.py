@@ -24,6 +24,7 @@ from .conftest import (
     head_sha,
     needs_git,
     needs_uv,
+    venv_exe,
 )
 
 
@@ -59,7 +60,7 @@ async def test_python_cli_install_run_list_remove_undo(
         == "Done. hello-cli is installed. I can now use the command hello-cli."
     )
     target = home / "extensions" / "hello-cli"
-    assert (target / "venv" / "bin" / "hello-cli").exists()
+    assert venv_exe(target / "venv", "hello-cli").exists()
     cfg = (target / "venv" / "pyvenv.cfg").read_text()
     assert "include-system-site-packages = false" in cfg
     record = json.loads((target / "extension.json").read_text())
@@ -120,7 +121,7 @@ async def test_rollback_on_failure_and_on_upgrade(
     bad = await install(ext, url, force=True)
     assert not bad.ok
     assert (home / "extensions/hello-cli/extension.json").read_text() == before
-    assert (home / "extensions/hello-cli/venv/bin/hello-cli").exists()
+    assert venv_exe(home / "extensions/hello-cli/venv", "hello-cli").exists()
     assert not any((home / "extensions" / ".trash").iterdir())
 
 

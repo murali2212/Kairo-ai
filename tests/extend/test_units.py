@@ -131,7 +131,7 @@ def test_tarball_fallback_is_safe(tmp_path: Path) -> None:
     with pytest.raises(FetchError, match="git is not installed"):
         fetcher.fetch(parse_repo_url("https://gitlab.com/a/b"))
     with pytest.raises(FetchError):
-        fetcher.fetch(parse_repo_url(f"file://{tmp_path}", allow_file=True))
+        fetcher.fetch(parse_repo_url(tmp_path.as_uri(), allow_file=True))
 
 
 def test_tarball_fallback_errors(tmp_path: Path) -> None:
@@ -212,7 +212,8 @@ def test_skills_root_from_config(tmp_path: Path) -> None:
     paths = ExtendPaths(tmp_path)
     assert paths.skills_root() == tmp_path / "skills"
     (tmp_path / "config.toml").write_text(
-        f'[skills]\nskills_dir = "{tmp_path}/my-skills"\n'
+        # TOML literal string: Windows backslashes need no escaping
+        f"[skills]\nskills_dir = '{tmp_path}/my-skills'\n"
     )
     assert paths.skills_root() == tmp_path / "my-skills"
 
@@ -274,3 +275,19 @@ def test_runner_env_timeout_and_redaction(monkeypatch, tmp_path: Path) -> None:
     assert redact("") == "" and CommandResult(("x",), 2).summary() == "exit code 2"
     with pytest.raises(ValueError):
         runner.run([])
+
+
+def test_resolve_exe_searches_path_for_bare_names(tmp_path: Path) -> None:
+    import os
+    import stat
+
+    from kairo.extend.runner import resolve_exe
+
+    tool = tmp_path / "fakenpm"
+    tool.write_text("#!/bin/sh\n")
+    tool.chmod(tool.stat().st_mode | stat.S_IEXEC)
+    env = {"PATH": str(tmp_path)}
+    if os.name != "nt":  # on Windows the PATHEXT lookup needs a real extension
+        assert resolve_exe("fakenpm", env) == str(tool)
+    assert resolve_exe(str(tool), env) == str(tool)  # explicit paths untouched
+    assert resolve_exe("no-such-tool-xyz", env) == "no-such-tool-xyz"

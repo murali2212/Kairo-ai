@@ -80,7 +80,9 @@ class RepoRef:
     @property
     def clone_url(self) -> str:
         if self.is_local:
-            return f"file://{self.local_path}"
+            # file:///C:/repo on Windows, file:///tmp/repo elsewhere
+            sep = "/" if _WIN_DRIVE.match(self.local_path) else ""
+            return f"file://{sep}{self.local_path}"
         return f"https://{self.host}/{self.owner}/{self.repo}.git"
 
     @property
@@ -213,12 +215,19 @@ def _gitlab_like(host: str, segments: list[str]) -> RepoRef:
     return RepoRef(host=host, owner="/".join(owners), repo=repo, ref=ref, subdir=subdir)
 
 
+_WIN_DRIVE = re.compile(r"^[A-Za-z]:/")
+
+
 def _parse_file(url: str) -> RepoRef:
     parts = urlsplit(url)
     if parts.netloc not in {"", "localhost"}:
         raise RepoUrlError("file:// URLs must be absolute local paths")
     path = unquote(parts.path).rstrip("/")
-    if not path.startswith("/") or ".." in path.split("/"):
+    if _WIN_DRIVE.match(path.lstrip("/")):
+        path = path.lstrip("/")  # file:///C:/Users/me/repo -> C:/Users/me/repo
+    elif not path.startswith("/"):
+        raise RepoUrlError("file:// URLs must be absolute local paths")
+    if ".." in path.split("/"):
         raise RepoUrlError("file:// URLs must be absolute local paths")
     name = _strip_git(PurePosixPath(path).name) or "local"
     return RepoRef(

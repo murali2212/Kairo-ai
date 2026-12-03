@@ -287,7 +287,10 @@ class TestAskAgentOption:
         )
 
         assert result.exit_code == 0
-        assert "executed!" in result.output
+        # Piped/CI runs have no terminal, so nobody can approve the tool that
+        # asks for confirmation: it must be denied, not silently auto-approved.
+        assert "executed!" not in result.output
+        assert "denied" in result.output
         agent_setup.engine.generate.assert_not_called()
 
 

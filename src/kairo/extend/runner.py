@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -90,6 +91,18 @@ def safe_env(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     if extra:
         env.update(extra)
     return env
+
+
+def resolve_exe(name: str, env: Mapping[str, str] | None = None) -> str:
+    """Full path of a bare command name (``npm`` -> ``...\\npm.cmd`` on Windows).
+
+    Starting a process without a shell does not search ``PATHEXT``, so on Windows
+    ``npm``/``npx``/``uv`` shims (``.cmd``) are only found this way.
+    """
+    if os.path.isabs(name) or os.sep in name or (os.altsep and os.altsep in name):
+        return name
+    path = (env or {}).get("PATH") or os.environ.get("PATH")
+    return shutil.which(name, path=path) or name
 
 
 @dataclass(slots=True)
@@ -179,7 +192,7 @@ class SubprocessRunner:
             kwargs["start_new_session"] = True
         try:
             proc = subprocess.Popen(  # noqa: S603 - argv list, no shell
-                list(args),
+                [resolve_exe(args[0], env), *args[1:]],
                 cwd=str(cwd) if cwd else None,
                 env=safe_env(env),
                 stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
