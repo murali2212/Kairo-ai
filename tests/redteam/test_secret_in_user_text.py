@@ -113,3 +113,25 @@ async def test_final_transcript_events_carry_no_key(tmp_path) -> None:  # type: 
     finally:
         await k.stop()
     assert seen and not any(KEYS["anthropic"] in s for s in seen)
+
+
+def test_tool_results_are_redacted_before_they_go_to_the_model() -> None:
+    """clipboard.read of a copied key, or an approved ``$env:...`` dump."""
+    from kairo.assistant.contracts import ActionResult
+    from kairo.assistant.interfaces import ToolCallRequest
+    from kairo.assistant.prompt import tool_result_message
+
+    key = KEYS["anthropic"]
+    for result in (
+        ActionResult(ok=True, message=f"Clipboard: {key}", output={"text": key}),
+        ActionResult(ok=True, message="ok", output={"stdout": f"ANTHROPIC={key}"}),
+        ActionResult(ok=True, message="ok", output={"cfg": 'api_key = "abcdef123456"'}),
+        ActionResult(ok=False, message="no", error=f"bad key {key}"),
+    ):
+        msg = tool_result_message(ToolCallRequest("c1", "clipboard.read", {}), result)
+        assert key not in msg.content and "abcdef123456" not in msg.content
+    plain = tool_result_message(
+        ToolCallRequest("c2", "windows.list", {}),
+        ActionResult(ok=True, message="3 windows", output={"titles": ["a", "b"]}),
+    )
+    assert '"titles": ["a", "b"]' in plain.content

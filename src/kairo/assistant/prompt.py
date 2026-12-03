@@ -9,6 +9,7 @@ from typing import Any, Callable, Sequence
 
 from kairo.assistant.contracts import ActionResult
 from kairo.assistant.interfaces import ChatMessage, ToolCallRequest
+from kairo.assistant.observability import redact
 
 logger = logging.getLogger(__name__)
 
@@ -154,6 +155,17 @@ def tool_call_message(call: ToolCallRequest) -> ChatMessage:
     )
 
 
+def _scrub(value: Any) -> Any:
+    """Copy of a JSON-like value with secrets masked in every string."""
+    if isinstance(value, str):
+        return redact(value)
+    if isinstance(value, dict):
+        return {k: _scrub(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_scrub(v) for v in value]
+    return value
+
+
 def tool_result_message(call: ToolCallRequest, result: ActionResult) -> ChatMessage:
     output = result.output
     if output is not None and not isinstance(output, (str, int, float, bool)):
@@ -166,7 +178,8 @@ def tool_result_message(call: ToolCallRequest, result: ActionResult) -> ChatMess
         body["output"] = output
     if result.error:
         body["error"] = result.error
-    content = json.dumps(body, default=str)
+    # A copied key, an environment dump or a config file must not go to the model.
+    content = json.dumps(_scrub(body), default=str)
     if len(content) > MAX_TOOL_OUTPUT_CHARS:
         content = content[: MAX_TOOL_OUTPUT_CHARS - 20] + "…(truncated)"
     return ChatMessage(
