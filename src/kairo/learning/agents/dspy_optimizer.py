@@ -63,9 +63,7 @@ class DSPyAgentOptimizer:
         if not HAS_DSPY:
             return {
                 "status": "error",
-                "reason": (
-                    "dspy not installed (pip install 'kairo[learning-dspy]')"
-                ),
+                "reason": ("dspy not installed (pip install 'kairo[learning-dspy]')"),
             }
 
         try:

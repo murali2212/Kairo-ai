@@ -1,7 +1,9 @@
 """A real drawing travels Kairo -> UI socket -> a client identifying as the overlay.
 
 KairoOverlay.exe connects exactly like this (hello with client "overlay") and reads
-the raw frame: {"type":"event","topic":"ui.draw","payload":{"commands":[...],"replace":bool}}.
+the raw frame:
+{"type": "event", "topic": "ui.draw",
+"payload": {"commands": [...], "replace": bool}}
 """
 
 from __future__ import annotations

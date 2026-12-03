@@ -984,8 +984,7 @@ class TestYouComSearch:
         WebSearchTool(engine="youcom").execute(query="test query")
 
         assert (
-            "youdotcom-integration/kairo-ai-kairo"
-            in (calls["headers"]["User-Agent"])
+            "youdotcom-integration/kairo-ai-kairo" in (calls["headers"]["User-Agent"])
         )
 
     def test_result_format_matches_tavily(self, monkeypatch):

@@ -84,9 +84,7 @@ def _repopulate_cli_registries() -> None:
 
     if not AgentRegistry.keys():
         for mod_name in list(sys.modules):
-            if mod_name.startswith("kairo.agents.") and not mod_name.endswith(
-                "_stubs"
-            ):
+            if mod_name.startswith("kairo.agents.") and not mod_name.endswith("_stubs"):
                 try:
                     importlib.reload(sys.modules[mod_name])
                 except Exception:
@@ -106,9 +104,9 @@ def _repopulate_cli_registries() -> None:
 
     if not MemoryRegistry.keys():
         for mod_name in list(sys.modules):
-            if mod_name.startswith(
-                "kairo.tools.storage."
-            ) and not mod_name.endswith("_stubs"):
+            if mod_name.startswith("kairo.tools.storage.") and not mod_name.endswith(
+                "_stubs"
+            ):
                 try:
                     importlib.reload(sys.modules[mod_name])
                 except Exception:

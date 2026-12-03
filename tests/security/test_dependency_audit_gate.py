@@ -260,9 +260,7 @@ def test_own_native_project_is_covered_by_the_separate_rust_audit(tmp_path):
     assert gate.lock_packages(path, "uv.lock") == [
         {"name": "example", "version": "1.2.3"}
     ]
-    path.write_text(
-        path.read_text().replace("rust/crates/kairo-python", "elsewhere")
-    )
+    path.write_text(path.read_text().replace("rust/crates/kairo-python", "elsewhere"))
     with pytest.raises(gate.AuditError, match="Unreviewed"):
         gate.lock_packages(path, "uv.lock")
 

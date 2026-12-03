@@ -137,9 +137,7 @@ def test_quickstart_writes_utf8_config(tmp_path: Path) -> None:
         ),
         patch("kairo.cli.quickstart_cmd.recommend_engine", return_value="ollama"),
         patch("kairo.cli.quickstart_cmd._check_engine_health", return_value=True),
-        patch(
-            "kairo.cli.quickstart_cmd._check_model_available", return_value=True
-        ),
+        patch("kairo.cli.quickstart_cmd._check_model_available", return_value=True),
         patch("kairo.cli.quickstart_cmd._test_query", return_value="Hello!"),
     ):
         result = CliRunner().invoke(cli, ["quickstart"])

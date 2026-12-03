@@ -97,9 +97,7 @@ class TestAskCommand:
         # A startup warning (e.g. missing kairo_rust) goes to stderr and
         # must not end up in the JSON on stdout (#1115).
         def _load_config_with_warning():
-            logging.getLogger("kairo.security").warning(
-                "Failed to set up rate limiter"
-            )
+            logging.getLogger("kairo.security").warning("Failed to set up rate limiter")
             return cfg
 
         monkeypatch.setattr(_ask_mod, "load_config", _load_config_with_warning)

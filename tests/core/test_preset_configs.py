@@ -14,9 +14,7 @@ import pytest
 
 from kairo.core.config import KairoConfig, load_config
 
-PRESETS_DIR = (
-    Path(__file__).resolve().parents[2] / "configs" / "kairo" / "examples"
-)
+PRESETS_DIR = Path(__file__).resolve().parents[2] / "configs" / "kairo" / "examples"
 
 
 def _preset_paths() -> list[Path]:
