@@ -53,6 +53,36 @@ jobs:
             desktop/orb/OrbPopup.exe
             desktop/orb/OrbSettings.txt
 
+      - name: Build the screen overlay (built-in .NET Framework compiler)
+        shell: cmd
+        run: |
+          call "%GITHUB_WORKSPACE%\desktop\overlay\build.cmd" > "%RUNNER_TEMP%\overlay-build.log" 2>&1
+          type "%RUNNER_TEMP%\overlay-build.log"
+          if not exist "%GITHUB_WORKSPACE%\desktop\overlay\KairoOverlay.exe" (
+            python "%GITHUB_WORKSPACE%\scripts\ci\compile_annotations.py" "%RUNNER_TEMP%\overlay-build.log" "overlay build"
+            exit /b 1
+          )
+
+      - name: Overlay self-test (draws every kind, checks the pixels)
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'desktop\overlay\KairoOverlay.exe'
+          $png = Join-Path $env:RUNNER_TEMP 'overlay-selftest.png'
+          $p = Start-Process -FilePath $exe -ArgumentList @('--selftest', $png) -Wait -PassThru
+          $log = Get-Content "$png.txt" -ErrorAction SilentlyContinue
+          if (-not $log) { Write-Host "::error title=overlay selftest::no results file; exit code $($p.ExitCode)"; exit 1 }
+          foreach ($line in $log) { if ($line -like 'FAIL*') { Write-Host "::error title=overlay selftest::$line" } else { Write-Host $line } }
+          Write-Host "::notice title=overlay selftest::$($log[-1]) (exit $($p.ExitCode))"
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Upload the overlay
+        uses: actions/upload-artifact@v7
+        with:
+          name: kairo-overlay
+          path: |
+            desktop/overlay/KairoOverlay.exe
+            ${{ runner.temp }}/overlay-selftest.png
+
       - name: Install dependencies (with Windows control extras)
         run: uv sync --extra dev --extra server --extra windows --extra assistant
 

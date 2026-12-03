@@ -245,3 +245,29 @@ async def test_daemon_starts_orb_only_on_windows_with_exe(
 async def test_fake_builds_never_start_the_orb_by_default(tmp_path) -> None:  # type: ignore[no-untyped-def]
     k = build_kairo(fake=True, config={"port": 0, "config_dir": str(tmp_path)})
     assert k.config.orb is False
+
+
+def test_overlay_launcher_starts_with_no_args_and_exits_with_exit(
+    tmp_path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    from kairo.assistant.orb_launcher import OVERLAY_EXE_NAME, find_overlay_exe
+
+    monkeypatch.delenv("KAIRO_OVERLAY_EXE", raising=False)
+    (tmp_path / "overlay").mkdir()
+    exe = tmp_path / "overlay" / OVERLAY_EXE_NAME
+    exe.write_bytes(b"MZ")
+    assert find_overlay_exe(tmp_path) == exe  # found in <config dir>/overlay
+    run = Recorder()
+    launcher = OrbLauncher(
+        exe,
+        url="http://127.0.0.1:1",
+        token="t",
+        runner=run,
+        platform="win32",
+        start_args=(),
+        label="screen overlay",
+    )
+    assert launcher.start()
+    assert [c for c, _ in run.calls] == [[str(exe), "--exit"], [str(exe)]]
+    launcher.stop()
+    assert run.calls[-1][0] == [str(exe), "--exit"]

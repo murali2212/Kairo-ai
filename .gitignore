@@ -137,3 +137,4 @@ reports/
 
 # Built by desktop/orb/build.cmd on Windows
 desktop/orb/OrbPopup.exe
+desktop/overlay/KairoOverlay.exe
