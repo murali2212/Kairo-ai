@@ -77,7 +77,13 @@ DESTRUCTIVE = frozenset(
 )
 _RUNNABLE = re.compile(
     r"\.(?:exe|msi|msix|appx|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|hta|scr|com|pif|lnk"
-    r"|reg|cpl|msc|jar|application|appref-ms|url|iso|vhd|vhdx|inf|scf|library-ms)$",
+    r"|reg|cpl|msc|jar|application|appref-ms|url|iso|vhd|vhdx|inf|scf|library-ms"
+    # interpreters and loaders that Windows file associations run directly
+    r"|py|pyw|pyz|pyzw|pl|rb|ahk|au3|ws|wsc|sct|psm1|psd1|ps1xml"
+    r"|rdp|xll|jnlp|diagcab|appinstaller|appxbundle|msixbundle|msp|msu|xbap"
+    r"|settingcontent-ms|gadget|dll|sys|ocx|drv"
+    # macro-enabled Office files
+    r"|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|ppsm|sldm)$",
     re.IGNORECASE,
 )
 _POWER_PROMPTS = {
@@ -230,6 +236,8 @@ class Analyzer:
             _, flags = self._path(raw, a)
             if "credential" in flags:
                 a.raise_to(L3, f"copies a credential store ({clip(raw, 50)})")
+            elif "kairo_state" in flags:
+                a.raise_to(L2, f"takes Kairo's own settings or token ({clip(raw, 50)})")
             if move and flags & {"system", "startup", "device"}:
                 a.raise_to(
                     L3, f"moves files out of a protected location ({clip(raw, 50)})"
@@ -244,8 +252,10 @@ class Analyzer:
                 a.raise_to(
                     L3, f"writes into a protected system location ({clip(dest, 50)})"
                 )
-            elif "remote" in flags:
-                a.raise_to(L2, "sends files to another computer")
+            else:
+                _write_target_risk(dest, flags, a)
+                if "remote" in flags:
+                    a.raise_to(L2, "sends files to another computer")
         if len(sources) > self.mass_threshold:
             a.raise_to(L2, f"{len(sources)} files at once")
         verb = "Move" if move else "Copy"
@@ -256,12 +266,8 @@ class Analyzer:
         _, flags = self._path(raw, a)
         if flags & {"system", "startup", "device"}:
             a.raise_to(L3, f"writes into a protected system location ({clip(raw, 50)})")
-        elif flags & {"credential", "sensitive"}:
-            a.raise_to(L2, "overwrites a secret or credential file")
-        elif _RUNNABLE.search(raw.rstrip(" .")):
-            a.raise_to(L2, "creates a program or script file")
-        elif "remote" in flags:
-            a.raise_to(L2, "writes a file on another computer")
+        else:
+            _write_target_risk(raw, flags, a)
         a.prompt = _files_prompt("Write", [raw])
 
     def _files_open(self, action: Action, args: dict[str, Any], a: Assessment) -> None:
@@ -326,6 +332,20 @@ class Analyzer:
         self, action: Action, args: dict[str, Any], a: Assessment
     ) -> None:
         a.prompt = f"Uninstall the {clip(_text(args.get('name')), 40)} extension?"
+
+
+def _write_target_risk(raw: str, flags: frozenset[str], a: Assessment) -> None:
+    """Escalate a file that is written, copied or moved *to* ``raw``."""
+    if flags & {"credential", "sensitive"}:
+        a.raise_to(L2, "overwrites a secret or credential file")
+    elif "kairo_state" in flags:
+        a.raise_to(L2, "changes Kairo's own settings, rules or token")
+    elif "autorun" in flags:
+        a.raise_to(L2, "changes a file that programs run on their own")
+    elif _RUNNABLE.search(raw.rstrip(" .")):
+        a.raise_to(L2, "creates a program or script file")
+    elif "remote" in flags:
+        a.raise_to(L2, "writes a file on another computer")
 
 
 def _text(value: Any) -> str:

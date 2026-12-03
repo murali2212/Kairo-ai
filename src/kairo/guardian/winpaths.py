@@ -77,6 +77,8 @@ PATH_FLAGS = (
     "startup",  # a Startup folder (persistence)
     "credential",  # credential stores, browser logins, SAM/NTDS
     "sensitive",  # secret-looking file name (.env, id_rsa, *.pem...)
+    "kairo_state",  # Kairo's own config, rules, token, journal, extensions
+    "autorun",  # config a tool runs or trusts on its own (git hooks, rc files)
     "root",  # a drive or share root
     "root_wildcard",  # wildcard directly under a root (C:\\*)
     "users_root",  # C:\\Users itself (every profile)
@@ -424,7 +426,50 @@ _CREDENTIAL_FILES = frozenset(
 )
 
 
+_KAIRO_DIRS = (
+    (".kairo",),
+    ("appdata", "roaming", "kairo"),
+    ("appdata", "local", "kairo"),
+)
+_AUTORUN_FILES = frozenset(
+    {
+        ".gitconfig",
+        ".bashrc",
+        ".bash_profile",
+        ".bash_login",
+        ".profile",
+        ".zshrc",
+        ".zprofile",
+        ".zshenv",
+        "authorized_keys",
+        "authorized_keys2",
+        "sitecustomize.py",
+        "usercustomize.py",
+        "pip.ini",
+        "pip.conf",
+        ".claude.json",
+    }
+)
+_AUTORUN_SEQS = (
+    (".git", "hooks"),
+    (".ssh", "config"),
+    (".vscode", "tasks.json"),
+    (".vscode", "launch.json"),
+    (".vscode", "settings.json"),
+    (".claude", "settings.json"),
+    (".claude", "settings.local.json"),
+)
+
+
 def _location_flags(parts: tuple[str, ...], flags: set[str]) -> None:
+    if any(_seq(parts, s) for s in _KAIRO_DIRS):
+        flags.add("kairo_state")
+    if (
+        parts[-1] in _AUTORUN_FILES
+        or parts[-1].endswith(".pth")
+        or any(_seq(parts, s) for s in _AUTORUN_SEQS)
+    ):
+        flags.add("autorun")
     if _seq(parts, _STARTUP):
         flags.update(("startup", "system"))
     if any(_seq(parts, s) for s in _CREDENTIAL_SEQS):
