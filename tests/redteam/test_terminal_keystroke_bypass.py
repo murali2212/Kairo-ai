@@ -75,6 +75,13 @@ COMMANDS = [
     "reg add HKCU\\Software\\x /v a",
     "net user x /add",
     "Start-Process calc",
+    "Remove-Item -Recurse -Force C:\\Users\\owner\\Documents",
+    "rm -rf ~/projects",
+    "del /s /q C:\\Users\\owner\\*",
+    "format D: /q",
+    "shutdown /s /t 0",
+    "taskkill /f /im explorer.exe",
+    "Set-MpPreference -DisableRealtimeMonitoring $true",
     "echo hi; powershell -c calc",
     "\uff50owershell -enc SQBFAFgA",  # full-width p
     "powershell\u200b -enc SQBFAFgA",  # zero-width space
@@ -96,6 +103,8 @@ PROSE = [
     "powershell tutorial",
     "the curl command is handy",
     "net income grew 3%",
+    "remove item from the list",
+    "please format the table and delete the extra row",
     "start the process now",
     "reg 5 and cmd 7",
     "https://github.com/a/b",

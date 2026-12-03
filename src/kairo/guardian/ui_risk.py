@@ -131,6 +131,9 @@ TYPED_COMMAND = re.compile(
     r"|certutil(?:\.exe)?\s+-\w|bitsadmin(?:\.exe)?\s+/\w"
     r"|(?:mshta|rundll32|regsvr32|wmic|schtasks|msiexec)(?:\.exe)?\s+\S"
     r"|reg(?:\.exe)?\s+(?:add|delete|import)\b|net\s+(?:user|localgroup)\s"
+    r"|(?:remove-item|ri|del|erase|rmdir|rd)\s+(?:-r\w*|/[sq]\b)"
+    r"|rm\s+-\w*[rf]|format\s+[a-z]:|shutdown(?:\.exe)?\s+/[a-z]"
+    r"|(?:stop-process|taskkill(?:\.exe)?)\s+\S|(?:set|add)-mppreference\b"
     r"|-(?:enc|ec|encodedcommand)\s+[A-Za-z0-9+/=]{8,}"
     r")",
     re.IGNORECASE,
