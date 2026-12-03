@@ -42,6 +42,7 @@ SUBSYSTEMS: dict[str, tuple[str, str]] = {
     "eyes": ("src/kairo/eyes", "tests/eyes"),
     "extend": ("src/kairo/extend", "tests/extend"),
     "skillpack": ("src/kairo/skillpack", "tests/skillpack"),
+    "redteam": ("src/kairo/_none", "tests/redteam"),  # attack tests across parts
 }
 HARDWARE_MARKERS = "windows_only or needs_gpu or needs_mic"
 DEFAULT_MARKERS = "not live and not cloud and not hub"

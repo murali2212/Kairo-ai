@@ -86,11 +86,17 @@ jobs:
       - name: Install dependencies (with Windows control extras)
         run: uv sync --extra dev --extra server --extra windows --extra assistant
 
+      - name: Install FFmpeg (the video skills' tests run real edits)
+        shell: pwsh
+        continue-on-error: true
+        run: choco install ffmpeg -y --no-progress
+
       - name: Kairo assistant tests (including windows_only live tests)
         shell: bash
         run: >
           uv run pytest tests/assistant tests/guardian tests/reflex tests/router
           tests/hands tests/voice tests/models tests/local tests/extend tests/mcp
+          tests/eyes tests/skillpack tests/redteam
           -q -p no:cacheprovider -rs
           -m "not live and not cloud and not hub and not needs_gpu and not needs_mic"
           --junitxml=reports/windows/junit.xml
