@@ -7,6 +7,8 @@ cloud model. Texts over Reflex's input limit skipped the guard entirely.
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from kairo.assistant.daemon import AssistantConfig, build_kairo
@@ -70,3 +72,30 @@ async def test_ordinary_text_is_untouched() -> None:
     k, hub = await two_turns("what is a sk-learn pipeline and who is bearer of news")
     sent = " ".join(str(m) for call in hub.calls for m in call[1])
     assert "sk-learn pipeline" in sent
+
+
+@pytest.mark.asyncio
+async def test_final_transcript_events_carry_no_key(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from kairo.assistant.contracts import Transcript
+
+    k = build_kairo(
+        fake=True,
+        config=AssistantConfig(port=0, config_dir=tmp_path),
+        reflex=build_reflex(fake=True),
+        hub=ScriptedHub([]),
+        guardian=FakeGuardian(),
+        voice=FakeVoice(),
+        providers=[FakeProvider(["apps.open"])],
+        load_subsystems=False,
+    )
+    seen: list[str] = []
+    k.bus.subscribe("*", lambda t, p: seen.append(str(dict(p))))
+    await k.start()
+    try:
+        key = KEYS["anthropic"]
+        await k.ipc._ask_voice(f"my key is {key}")
+        await k.turns.on_transcript(Transcript(f"say {key}", is_final=True))
+        await asyncio.sleep(0.05)
+    finally:
+        await k.stop()
+    assert seen and not any(KEYS["anthropic"] in s for s in seen)

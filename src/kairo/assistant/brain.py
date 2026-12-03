@@ -128,7 +128,7 @@ class TurnManager:
     # ------------------------------------------------------------------ input
     async def on_transcript(self, transcript: Transcript) -> None:
         """``VoiceEngine.start`` callback."""
-        payload = {"text": transcript.text, "turn_id": transcript.turn_id}
+        payload = {"text": redact(transcript.text), "turn_id": transcript.turn_id}
         if not transcript.is_final:
             self.bus.publish(Topic.PARTIAL, payload)
             return

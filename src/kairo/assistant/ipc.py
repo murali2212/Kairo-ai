@@ -30,6 +30,7 @@ from typing import Any, Awaitable, Callable, Mapping, Protocol
 from kairo.assistant import web
 from kairo.assistant.bus import EventBus
 from kairo.assistant.contracts import Origin, Topic
+from kairo.assistant.observability import redact
 
 logger = logging.getLogger(__name__)
 
@@ -229,7 +230,9 @@ class IPCServer:
 
     async def _ask_voice(self, text: str) -> str:
         """One turn from the desktop orb (Windows speech, so not voice-verified)."""
-        self.bus.publish(Topic.FINAL, {"text": text, "turn_id": "", "source": "orb"})
+        self.bus.publish(
+            Topic.FINAL, {"text": redact(text), "turn_id": "", "source": "orb"}
+        )
         outcome = await self.backend.ask(text, origin=Origin.VOICE)
         return str(getattr(outcome, "reply", "") or "")
 
