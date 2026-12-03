@@ -214,7 +214,10 @@ class IPCServer:
             self._server = None
 
     async def _process_request(self, connection: Any, request: Any) -> Any:
-        origin = request.headers.get("Origin")
+        try:
+            origin = web.one_header(request, "Origin")
+        except web.HeaderError:
+            origin = "repeated"
         if not origin_allowed(origin):
             logger.warning("rejected UI connection from origin %r", origin)
             return connection.respond(403, "Forbidden origin\n")
