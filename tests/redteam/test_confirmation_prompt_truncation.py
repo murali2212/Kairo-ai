@@ -30,6 +30,24 @@ def test_padding_cannot_push_the_payload_out_of_the_prompt() -> None:
     assert prompt.endswith("?") and "long" in prompt
 
 
+def test_very_long_commands_are_not_cut_by_the_redaction_cap() -> None:
+    command = "Get-Date # " + "x" * 2500 + "\n" + PAYLOAD
+    prompt = prompt_for(command)
+    assert "OutFile $env:TEMP\\p.ps1" in prompt
+    assert "chars]" not in prompt
+
+
+def test_typed_command_prompt_shows_the_command_not_just_the_prose() -> None:
+    g = build_guardian(fake=True)
+    text = (
+        "Notes for the meeting tomorrow " * 6
+        + "powershell -enc SQBFAFgAIAAoAGkAdwByACkA"
+    )
+    d = g.authorize(Action("input.type", {"text": text}, origin=Origin.AGENT))
+    assert d.decision is Decision.CONFIRM
+    assert "SQBFAFgAIAAoAGkAdwByACkA" in d.prompt and d.prompt.endswith("?")
+
+
 def test_multiline_command_shows_its_last_line() -> None:
     command = "\n".join(["Get-Date"] * 30 + [PAYLOAD])
     assert "p.ps1" in prompt_for(command)

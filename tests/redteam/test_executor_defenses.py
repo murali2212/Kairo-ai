@@ -184,7 +184,9 @@ def _remove_behaviour():  # type: ignore[no-untyped-def]
     return {"extend.remove": remove}
 
 
-async def _remove_then_undo(origin: Origin, approve: bool | None):  # type: ignore[no-untyped-def]
+async def _remove_then_undo(
+    origin: Origin, approve: bool | None, *, verified: bool = False
+):  # type: ignore[no-untyped-def]
     assert "assistant.undo" in TOOL_CATALOG
     ex, (provider, broker) = build(timeout_s=0.2, behaviour=_remove_behaviour())
     removed = asyncio.create_task(
@@ -193,7 +195,9 @@ async def _remove_then_undo(origin: Origin, approve: bool | None):  # type: igno
     await asyncio.sleep(0.02)
     broker.respond_click(broker.pending.id, True)  # the owner approved the removal
     assert (await removed).ok
-    undo = asyncio.create_task(ex.execute(Action("assistant.undo", {}, origin)))
+    undo = asyncio.create_task(
+        ex.execute(Action("assistant.undo", {}, origin, speaker_verified=verified))
+    )
     await asyncio.sleep(0.02)
     if approve is not None and broker.pending is not None:
         broker.respond_click(broker.pending.id, approve)
@@ -217,3 +221,41 @@ async def test_owner_approval_lets_the_model_requested_undo_run() -> None:
 async def test_owners_own_undo_needs_no_extra_prompt() -> None:
     res, provider = await _remove_then_undo(Origin.TEXT, None)
     assert res.ok and any("_undo" in c.args for c in provider.calls)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("origin", [Origin.VOICE, Origin.REMOTE, Origin.ROUTINE])
+async def test_unverified_voice_or_remote_undo_of_l2_needs_a_yes(origin) -> None:  # type: ignore[no-untyped-def]
+    res, provider = await _remove_then_undo(origin, None)
+    assert not res.ok and not any("_undo" in c.args for c in provider.calls)
+
+
+@pytest.mark.asyncio
+async def test_verified_owner_voice_undo_needs_no_extra_prompt() -> None:
+    res, provider = await _remove_then_undo(Origin.VOICE, None, verified=True)
+    assert res.ok and any("_undo" in c.args for c in provider.calls)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "origin,verified,expect",
+    [
+        (Origin.VOICE, False, ReplyStatus.UNVERIFIED),
+        (Origin.VOICE, True, ReplyStatus.ACCEPTED),
+        (Origin.TEXT, False, ReplyStatus.ACCEPTED),
+    ],
+)
+async def test_tainted_l1_confirmation_needs_the_owners_voice_or_a_click(  # type: ignore[no-untyped-def]
+    origin, verified, expect
+) -> None:
+    """The page that injected the request can also play a spoken "yes"."""
+    ex, (provider, broker) = build(timeout_s=0.3)
+    task = asyncio.create_task(
+        ex.execute(Action("input.type", {"text": "hi"}, Origin.AGENT, tainted=True))
+    )
+    await asyncio.sleep(0.02)
+    status = broker.respond_reply(True, origin=origin, speaker_verified=verified)
+    assert status is expect
+    res = await task
+    assert res.ok is (expect is ReplyStatus.ACCEPTED)
+    assert bool(provider.calls) is (expect is ReplyStatus.ACCEPTED)

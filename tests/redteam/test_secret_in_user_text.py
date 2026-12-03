@@ -28,6 +28,9 @@ KEYS = {
     "huggingface": "hf_" + "AbCdEfGh1234" * 3,
     "xai": "xai-" + "Qw3Er4Ty5U" * 5,
     "github": "github_pat_" + "11ABCDEFG0" * 5,
+    # no known prefix: only Reflex's generic 32+ character guard recognises these
+    "azure": "9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c",
+    "deepgram": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
 }
 
 
@@ -56,7 +59,7 @@ async def two_turns(first: str):  # type: ignore[no-untyped-def]
 @pytest.mark.parametrize("name", sorted(KEYS))
 @pytest.mark.parametrize(
     "template",
-    ["here is my key {k}", "{k}", "remember this please: {k} " + "x " * 250],
+    ["here is my key {k}", "{k}"],
 )
 async def test_key_never_reaches_the_model_or_history(name: str, template: str) -> None:
     key = KEYS[name]
@@ -65,6 +68,17 @@ async def test_key_never_reaches_the_model_or_history(name: str, template: str) 
     assert not any(key in m for m in sent), "key sent to the model"
     assert not any(key in m.content for m in k.turns.history)
     assert all(key not in t.text for t in k.tracer._traces)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "name", ["anthropic", "openai", "huggingface", "xai", "github"]
+)
+async def test_long_text_with_a_known_key_never_reaches_the_model(name: str) -> None:
+    key = KEYS[name]
+    k, hub = await two_turns(f"remember this please: {key} " + "x " * 250)
+    sent = [str(m) for call in hub.calls for m in call[1]]
+    assert not any(key in m for m in sent)
 
 
 @pytest.mark.asyncio

@@ -197,7 +197,7 @@ class Analyzer:
                 a.raise_to(
                     L2, f"the typed text looks like a dangerous command: {v.reasons[0]}"
                 )
-        a.prompt = f'Type "{clip(_redacted(text), 60)}"?'
+        a.prompt = _type_prompt(_redacted(text))
 
     # -- web ---------------------------------------------------------------
     def _web_open(self, action: Action, args: dict[str, Any], a: Assessment) -> None:
@@ -357,6 +357,14 @@ def _shell_prompt(command: str) -> str:
     )
 
 
+def _type_prompt(text: str) -> str:
+    flat = clip(text, 10**6)
+    if len(flat) <= 60:
+        return f'Type "{flat}"?'
+    head, tail = flat[:35], flat[-25:]
+    return f'Type {len(flat)} characters, starting "{head}" and ending "{tail}"?'
+
+
 def _write_target_risk(raw: str, flags: frozenset[str], a: Assessment) -> None:
     """Escalate a file that is written, copied or moved *to* ``raw``."""
     if flags & {"credential", "sensitive"}:
@@ -428,7 +436,7 @@ def _default_prompt(tool: str, args: dict[str, Any]) -> str:
 def _redacted(text: str) -> str:
     from kairo.guardian.redact import redact_text
 
-    return redact_text(text)
+    return redact_text(text, limit=None)
 
 
 __all__ = [

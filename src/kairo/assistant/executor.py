@@ -354,13 +354,13 @@ class Executor:
             request_id=action.request_id,
         )
         spec = self.registry.spec_for(original.tool)
-        if (
-            action.origin is Origin.AGENT
-            and spec is not None
-            and spec.risk >= RiskLevel.L2
-        ):
-            # The model, not the owner, asked to reverse a consequential action
-            # (re-install a removed extension, ...): that needs the owner's yes.
+        owner_asked = action.origin is Origin.TEXT or (
+            action.origin is Origin.VOICE and action.speaker_verified
+        )
+        if not owner_asked and spec is not None and spec.risk >= RiskLevel.L2:
+            # The model, a remote request or an unverified voice asked to reverse
+            # a consequential action (re-install a removed extension, ...): that
+            # needs the owner's own yes, like the forward action did.
             what = token.description or original.tool
             ask = PolicyDecision(
                 Decision.CONFIRM,

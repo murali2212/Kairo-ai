@@ -54,6 +54,9 @@ from kairo.assistant.yesno import Answer, interpret
 
 logger = logging.getLogger(__name__)
 
+_KEY_INTENTS = frozenset({"keys.request", "keys.leak_guard"})
+"""Reflex intents raised when an utterance contained something key-like."""
+
 _STOP_WORDS = re.compile(
     r"^\s*(?:kairo[, ]*)?(stop|stop it|cancel|cancel that|wait|never ?mind|"
     r"be quiet|quiet|shut up|that's enough)[.!]*\s*$",
@@ -215,6 +218,11 @@ class TurnManager:
                 reflex = None
         if reflex is not None and reflex.handled:
             trace.route = Route.INSTANT.value
+            if reflex.intent is not None and reflex.intent.name in _KEY_INTENTS:
+                # Reflex refused something key-shaped (even one the redaction
+                # patterns do not know): keep it out of the history entirely.
+                text = "[a secret key was pasted here]"
+                trace.text = text
             return await self._run_reflex(
                 text, state, trace, reflex.actions, reflex.reply, reflex.replay_key
             )
