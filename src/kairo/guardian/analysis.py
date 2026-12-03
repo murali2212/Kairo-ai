@@ -15,7 +15,13 @@ from kairo.assistant.contracts import TOOL_CATALOG, Action, Origin, RiskLevel
 from kairo.assistant.contracts import default_risk as catalog_risk
 from kairo.guardian._text import clip, fold
 from kairo.guardian.shell_risk import analyze_shell
-from kairo.guardian.ui_risk import label_texts, risky_hotkey, risky_label, url_risk
+from kairo.guardian.ui_risk import (
+    label_texts,
+    risky_hotkey,
+    risky_label,
+    typed_command,
+    url_risk,
+)
 from kairo.guardian.winpaths import PathContext, WinPath, classify, normalize
 
 L0, L1, L2, L3 = RiskLevel.L0, RiskLevel.L1, RiskLevel.L2, RiskLevel.L3
@@ -180,6 +186,11 @@ class Analyzer:
 
     def _input_type(self, action: Action, args: dict[str, Any], a: Assessment) -> None:
         text = _text(args.get("text"))
+        looks_like = typed_command(text)
+        if looks_like:
+            a.raise_to(
+                L2, f'the typed text is a command line ("{looks_like}"), not prose'
+            )
         if "\n" in text or "\r" in text:
             v = analyze_shell(text, ctx=self.ctx, untrusted=action.tainted)
             if v.level >= L3:
