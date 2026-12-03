@@ -153,7 +153,7 @@ class Analyzer:
             a.reasons = ["read-only command, but not asked for directly by the user"]
         else:
             a.reasons = list(v.reasons[:3]) or a.reasons
-        a.prompt = f"Run this PowerShell command: {clip(_redacted(command), 80)}?"
+        a.prompt = _shell_prompt(_redacted(command))
 
     # -- UI ----------------------------------------------------------------
     def _input_click(self, action: Action, args: dict[str, Any], a: Assessment) -> None:
@@ -332,6 +332,18 @@ class Analyzer:
         self, action: Action, args: dict[str, Any], a: Assessment
     ) -> None:
         a.prompt = f"Uninstall the {clip(_text(args.get('name')), 40)} extension?"
+
+
+def _shell_prompt(command: str) -> str:
+    """The confirmation text. A long command shows both ends and its length, so
+    a harmless-looking start cannot hide what the end does."""
+    flat = clip(command, 10**6)
+    if len(flat) <= 80:
+        return f"Run this PowerShell command: {flat}?"
+    return (
+        f"Run this long PowerShell command ({len(flat)} characters, "
+        f"starting {flat[:45]} ... and ending {flat[-30:].lstrip()})?"
+    )
 
 
 def _write_target_risk(raw: str, flags: frozenset[str], a: Assessment) -> None:
