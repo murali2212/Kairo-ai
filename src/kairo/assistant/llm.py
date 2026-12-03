@@ -49,6 +49,9 @@ UNTRUSTED_OUTPUT_TOOLS = frozenset(
         "screen.capture",
         "uia.find",
         "extend.inspect_repo",
+        "shell.run",  # prints files, web pages, anything
+        "windows.list",  # window titles come from web pages and documents
+        "media.now_playing",  # track and channel names are set by third parties
     }
 )
 """Tools whose output is external content: later actions in the turn are tainted."""

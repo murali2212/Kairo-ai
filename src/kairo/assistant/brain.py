@@ -46,13 +46,16 @@ from kairo.assistant.interfaces import (
     RouterEngine,
 )
 from kairo.assistant.llm import BrainLoop, LLMError, LLMResult, TurnState
-from kairo.assistant.observability import Tracer, TurnTrace
+from kairo.assistant.observability import Tracer, TurnTrace, redact
 from kairo.assistant.orb import OrbTracker
 from kairo.assistant.speech import Speaker, raise_if_cancelling
 from kairo.assistant.tasks import TaskBoard
 from kairo.assistant.yesno import Answer, interpret
 
 logger = logging.getLogger(__name__)
+
+_KEY_INTENTS = frozenset({"keys.request", "keys.leak_guard"})
+"""Reflex intents raised when an utterance contained something key-like."""
 
 _STOP_WORDS = re.compile(
     r"^\s*(?:kairo[, ]*)?(stop|stop it|cancel|cancel that|wait|never ?mind|"
@@ -128,7 +131,7 @@ class TurnManager:
     # ------------------------------------------------------------------ input
     async def on_transcript(self, transcript: Transcript) -> None:
         """``VoiceEngine.start`` callback."""
-        payload = {"text": transcript.text, "turn_id": transcript.turn_id}
+        payload = {"text": redact(transcript.text), "turn_id": transcript.turn_id}
         if not transcript.is_final:
             self.bus.publish(Topic.PARTIAL, payload)
             return
@@ -178,7 +181,7 @@ class TurnManager:
         task = asyncio.current_task()
         assert task is not None
         self._active[turn_id] = (task, state)
-        trace = self.tracer.begin(text, turn_id)
+        trace = self.tracer.begin(redact(text), turn_id)
         self.orb.turn_started()
         ok = True
         try:
@@ -204,14 +207,22 @@ class TurnManager:
     async def _run_turn(
         self, text: str, state: TurnState, trace: TurnTrace
     ) -> TurnOutcome:
+        # Reflex sees the raw words (its secret guard needs them); everything
+        # after it (router, models, history, traces) only gets a redacted copy.
+        spoken, text = text, redact(text)
         with trace.span("reflex"):
             try:
-                reflex = self.reflex.handle(text, origin=state.origin)
+                reflex = self.reflex.handle(spoken, origin=state.origin)
             except Exception:
                 logger.exception("reflex.handle failed")
                 reflex = None
         if reflex is not None and reflex.handled:
             trace.route = Route.INSTANT.value
+            if reflex.intent is not None and reflex.intent.name in _KEY_INTENTS:
+                # Reflex refused something key-shaped (even one the redaction
+                # patterns do not know): keep it out of the history entirely.
+                text = "[a secret key was pasted here]"
+                trace.text = text
             return await self._run_reflex(
                 text, state, trace, reflex.actions, reflex.reply, reflex.replay_key
             )

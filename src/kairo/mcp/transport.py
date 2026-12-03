@@ -61,9 +61,11 @@ class InProcessTransport(MCPTransport):
 
 
 _SECRET_ENV = re.compile(
-    r"(KEY|TOKEN|SECRET|PASSW(OR)?D|CREDENTIAL|AUTH|COOKIE|SESSION|PRIVATE)",
+    r"(KEY|TOKEN|SECRET|PASSW(OR)?D|CREDENTIAL|AUTH|COOKIE|SESSION|PRIVATE"
+    r"|(^|_)(PAT|DSN|SAS|SIG|PWD)($|_)|WEBHOOK|CONN(ECTION)?_?STR)",
     re.IGNORECASE,
 )
+_URL_WITH_CREDENTIALS = re.compile(r"^[A-Za-z][\w+.-]*://[^/\s:@]+:[^/\s@]+@")
 
 
 def scrubbed_environ(extra: Optional[Mapping[str, str]] = None) -> Dict[str, str]:
@@ -73,7 +75,11 @@ def scrubbed_environ(extra: Optional[Mapping[str, str]] = None) -> Dict[str, str
     inherit API keys or tokens. ``extra`` (the server's own configured env) is
     added back on top.
     """
-    env = {k: v for k, v in os.environ.items() if not _SECRET_ENV.search(k)}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not _SECRET_ENV.search(k) and not _URL_WITH_CREDENTIALS.match(v)
+    }
     if extra:
         env.update({str(k): str(v) for k, v in extra.items()})
     return env

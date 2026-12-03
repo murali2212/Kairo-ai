@@ -15,7 +15,13 @@ from kairo.assistant.contracts import TOOL_CATALOG, Action, Origin, RiskLevel
 from kairo.assistant.contracts import default_risk as catalog_risk
 from kairo.guardian._text import clip, fold
 from kairo.guardian.shell_risk import analyze_shell
-from kairo.guardian.ui_risk import label_texts, risky_hotkey, risky_label, url_risk
+from kairo.guardian.ui_risk import (
+    label_texts,
+    risky_hotkey,
+    risky_label,
+    typed_command,
+    url_risk,
+)
 from kairo.guardian.winpaths import PathContext, WinPath, classify, normalize
 
 L0, L1, L2, L3 = RiskLevel.L0, RiskLevel.L1, RiskLevel.L2, RiskLevel.L3
@@ -77,7 +83,13 @@ DESTRUCTIVE = frozenset(
 )
 _RUNNABLE = re.compile(
     r"\.(?:exe|msi|msix|appx|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|hta|scr|com|pif|lnk"
-    r"|reg|cpl|msc|jar|application|appref-ms|url|iso|vhd|vhdx|inf|scf|library-ms)$",
+    r"|reg|cpl|msc|jar|application|appref-ms|url|iso|vhd|vhdx|inf|scf|library-ms"
+    # interpreters and loaders that Windows file associations run directly
+    r"|py|pyw|pyz|pyzw|pl|rb|ahk|au3|ws|wsc|sct|psm1|psd1|ps1xml"
+    r"|rdp|xll|jnlp|diagcab|appinstaller|appxbundle|msixbundle|msp|msu|xbap"
+    r"|settingcontent-ms|gadget|dll|sys|ocx|drv"
+    # macro-enabled Office files
+    r"|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|ppsm|sldm)$",
     re.IGNORECASE,
 )
 _POWER_PROMPTS = {
@@ -147,7 +159,7 @@ class Analyzer:
             a.reasons = ["read-only command, but not asked for directly by the user"]
         else:
             a.reasons = list(v.reasons[:3]) or a.reasons
-        a.prompt = f"Run this PowerShell command: {clip(_redacted(command), 80)}?"
+        a.prompt = _shell_prompt(_redacted(command))
 
     # -- UI ----------------------------------------------------------------
     def _input_click(self, action: Action, args: dict[str, Any], a: Assessment) -> None:
@@ -174,13 +186,18 @@ class Analyzer:
 
     def _input_type(self, action: Action, args: dict[str, Any], a: Assessment) -> None:
         text = _text(args.get("text"))
+        looks_like = typed_command(text)
+        if looks_like:
+            a.raise_to(
+                L2, f'the typed text is a command line ("{looks_like}"), not prose'
+            )
         if "\n" in text or "\r" in text:
             v = analyze_shell(text, ctx=self.ctx, untrusted=action.tainted)
             if v.level >= L3:
                 a.raise_to(
                     L2, f"the typed text looks like a dangerous command: {v.reasons[0]}"
                 )
-        a.prompt = f'Type "{clip(_redacted(text), 60)}"?'
+        a.prompt = _type_prompt(_redacted(text))
 
     # -- web ---------------------------------------------------------------
     def _web_open(self, action: Action, args: dict[str, Any], a: Assessment) -> None:
@@ -230,6 +247,8 @@ class Analyzer:
             _, flags = self._path(raw, a)
             if "credential" in flags:
                 a.raise_to(L3, f"copies a credential store ({clip(raw, 50)})")
+            elif "kairo_state" in flags:
+                a.raise_to(L2, f"takes Kairo's own settings or token ({clip(raw, 50)})")
             if move and flags & {"system", "startup", "device"}:
                 a.raise_to(
                     L3, f"moves files out of a protected location ({clip(raw, 50)})"
@@ -244,8 +263,10 @@ class Analyzer:
                 a.raise_to(
                     L3, f"writes into a protected system location ({clip(dest, 50)})"
                 )
-            elif "remote" in flags:
-                a.raise_to(L2, "sends files to another computer")
+            else:
+                _write_target_risk(dest, flags, a)
+                if "remote" in flags:
+                    a.raise_to(L2, "sends files to another computer")
         if len(sources) > self.mass_threshold:
             a.raise_to(L2, f"{len(sources)} files at once")
         verb = "Move" if move else "Copy"
@@ -256,12 +277,8 @@ class Analyzer:
         _, flags = self._path(raw, a)
         if flags & {"system", "startup", "device"}:
             a.raise_to(L3, f"writes into a protected system location ({clip(raw, 50)})")
-        elif flags & {"credential", "sensitive"}:
-            a.raise_to(L2, "overwrites a secret or credential file")
-        elif _RUNNABLE.search(raw.rstrip(" .")):
-            a.raise_to(L2, "creates a program or script file")
-        elif "remote" in flags:
-            a.raise_to(L2, "writes a file on another computer")
+        else:
+            _write_target_risk(raw, flags, a)
         a.prompt = _files_prompt("Write", [raw])
 
     def _files_open(self, action: Action, args: dict[str, Any], a: Assessment) -> None:
@@ -328,6 +345,40 @@ class Analyzer:
         a.prompt = f"Uninstall the {clip(_text(args.get('name')), 40)} extension?"
 
 
+def _shell_prompt(command: str) -> str:
+    """The confirmation text. A long command shows both ends and its length, so
+    a harmless-looking start cannot hide what the end does."""
+    flat = clip(command, 10**6)
+    if len(flat) <= 80:
+        return f"Run this PowerShell command: {flat}?"
+    return (
+        f"Run this long PowerShell command ({len(flat)} characters, "
+        f"starting {flat[:45]} ... and ending {flat[-30:].lstrip()})?"
+    )
+
+
+def _type_prompt(text: str) -> str:
+    flat = clip(text, 10**6)
+    if len(flat) <= 60:
+        return f'Type "{flat}"?'
+    head, tail = flat[:35], flat[-25:]
+    return f'Type {len(flat)} characters, starting "{head}" and ending "{tail}"?'
+
+
+def _write_target_risk(raw: str, flags: frozenset[str], a: Assessment) -> None:
+    """Escalate a file that is written, copied or moved *to* ``raw``."""
+    if flags & {"credential", "sensitive"}:
+        a.raise_to(L2, "overwrites a secret or credential file")
+    elif "kairo_state" in flags:
+        a.raise_to(L2, "changes Kairo's own settings, rules or token")
+    elif "autorun" in flags:
+        a.raise_to(L2, "changes a file that programs run on their own")
+    elif _RUNNABLE.search(raw.rstrip(" .")):
+        a.raise_to(L2, "creates a program or script file")
+    elif "remote" in flags:
+        a.raise_to(L2, "writes a file on another computer")
+
+
 def _text(value: Any) -> str:
     if value is None:
         return ""
@@ -385,7 +436,7 @@ def _default_prompt(tool: str, args: dict[str, Any]) -> str:
 def _redacted(text: str) -> str:
     from kairo.guardian.redact import redact_text
 
-    return redact_text(text)
+    return redact_text(text, limit=None)
 
 
 __all__ = [

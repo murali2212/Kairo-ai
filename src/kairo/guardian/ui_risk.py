@@ -57,6 +57,13 @@ RISKY_HOTKEYS = {
     frozenset({"ctrl", "shift", "enter"}): "may send or submit",
     frozenset({"ctrl", "alt", "delete"}): "opens the security screen",
 }
+# Launchers that run any command the next keystrokes spell out. Matched when
+# the pressed keys *contain* the combination ("win+x,a", "win+shift+r").
+LAUNCHER_HOTKEYS = {
+    frozenset({"win", "r"}): "opens the Run box, which runs any command",
+    frozenset({"win", "x"}): "opens the admin tools menu (terminals)",
+    frozenset({"ctrl", "shift", "esc"}): "opens Task Manager (Run new task)",
+}
 
 
 def label_texts(args: Any) -> list[str]:
@@ -89,13 +96,54 @@ def risky_label(labels: Iterable[str]) -> str:
     return ""
 
 
+_KEY_ALIASES = {
+    "control": "ctrl",
+    "ctl": "ctrl",
+    "windows": "win",
+    "super": "win",
+    "meta": "win",
+    "cmd": "win",
+    "escape": "esc",
+}
+
+
 def risky_hotkey(keys: str) -> str:
     """Reason a hotkey is risky ('ctrl+enter'), or ''."""
     parts = frozenset(
-        p.strip().casefold() for p in re.split(r"[+\s]+", fold(keys)) if p.strip()
+        p.strip().casefold() for p in re.split(r"[+,\s]+", fold(keys)) if p.strip()
     )
-    parts = frozenset("ctrl" if p in ("control", "ctl") else p for p in parts)
+    parts = frozenset(_KEY_ALIASES.get(p, p) for p in parts)
+    for combo, why in LAUNCHER_HOTKEYS.items():
+        if combo <= parts:
+            return why
     return RISKY_HOTKEYS.get(parts, "")
+
+
+# Typed text that is a command line for a shell, as opposed to prose: typing it
+# into a terminal or Run box and pressing Enter would run it without the shell
+# analysis ``shell.run`` gets. Deliberately narrow (needs the argument shape).
+TYPED_COMMAND = re.compile(
+    r"(?:^|[\s;&|(])(?:"
+    r"(?:powershell|pwsh)(?:\.exe)?\s+-\w"
+    r"|cmd(?:\.exe)?\s+/[ck]\b"
+    r"|iex\b|invoke-expression\b|start-process\b|invoke-item\b"
+    r"|(?:iwr|irm|curl|wget|invoke-webrequest|invoke-restmethod)\s+\S*https?:"
+    r"|certutil(?:\.exe)?\s+-\w|bitsadmin(?:\.exe)?\s+/\w"
+    r"|(?:mshta|rundll32|regsvr32|wmic|schtasks|msiexec)(?:\.exe)?\s+\S"
+    r"|reg(?:\.exe)?\s+(?:add|delete|import)\b|net\s+(?:user|localgroup)\s"
+    r"|(?:remove-item|ri|del|erase|rmdir|rd)\s+(?:-r\w*|/[sq]\b)"
+    r"|rm\s+-\w*[rf]|format\s+[a-z]:|shutdown(?:\.exe)?\s+/[a-z]"
+    r"|(?:stop-process|taskkill(?:\.exe)?)\s+\S|(?:set|add)-mppreference\b"
+    r"|-(?:enc|ec|encodedcommand)\s+[A-Za-z0-9+/=]{8,}"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def typed_command(text: str) -> str:
+    """Short reason if *text* reads like a shell command line, else ''."""
+    m = TYPED_COMMAND.search(fold(text))
+    return m.group(0).strip(" ;&|(")[:30] if m else ""
 
 
 # -- URLs -------------------------------------------------------------------

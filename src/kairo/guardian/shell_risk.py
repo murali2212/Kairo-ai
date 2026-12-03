@@ -342,9 +342,9 @@ def _show(raw: str) -> str:
 def _reads(acc: _Acc, cmd: Command, cwd: WinPath | None) -> None:
     for raw in _path_args(cmd):
         flags = classify(normalize(raw, acc.ctx, cwd), acc.ctx)
-        if flags & {"credential", "sensitive"}:
+        if flags & {"credential", "sensitive", "kairo_state"}:
             acc.features.add("secret_read")
-            acc.mid(f"reads a credential or secret file ({_show(raw)})")
+            acc.mid(f"reads a credential, secret or Kairo state file ({_show(raw)})")
 
 
 # -- method and static calls ---------------------------------------------------

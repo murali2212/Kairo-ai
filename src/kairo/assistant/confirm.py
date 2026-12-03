@@ -130,7 +130,10 @@ class ConfirmationBroker:
             decision=decision,
             prompt=default_prompt(action, decision),
             needs_voice_or_click=(
-                decision.level >= RiskLevel.L2 or action.origin == Origin.VOICE
+                decision.level >= RiskLevel.L2
+                or action.origin == Origin.VOICE
+                # the page that injected the request can also play "yes"
+                or action.tainted
             ),
             future=loop.create_future(),
         )

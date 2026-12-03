@@ -63,6 +63,29 @@ def _text(status: int, message: str) -> Any:
     return _response(status, message.encode("utf-8"), "text/plain; charset=utf-8")
 
 
+class HeaderError(ValueError):
+    """A header that must appear once appeared several times."""
+
+
+def one_header(request: Any, name: str) -> str | None:
+    """The value of a header that must not repeat (``Host``, ``Origin``, token).
+
+    A repeated header is how proxies and servers disagree about a request, so
+    it is refused instead of picking one of the values.
+    """
+    values = request.headers.get_all(name)
+    if len(values) > 1:
+        raise HeaderError(name)
+    return values[0] if values else None
+
+
+def token_matches(given: str, token: str) -> bool:
+    """Constant-time token check that tolerates any bytes in the header."""
+    return bool(token) and hmac.compare_digest(
+        given.encode("utf-8", "surrogateescape"), token.encode("utf-8")
+    )
+
+
 def host_allowed(host: str | None, port: int) -> bool:
     """Only loopback names on our own port (blocks DNS rebinding)."""
     if not host:
@@ -79,10 +102,15 @@ async def handle(request: Any, *, port: int, token: str, ask: AskFn) -> Any | No
     """Answer a non-WebSocket request, or return None to let ``/ws`` through."""
     parts = urlsplit(request.path)
     path = parts.path
+    try:
+        host = one_header(request, "Host")
+        given = one_header(request, "X-Kairo-Token") or ""
+    except HeaderError:
+        return _text(400, "Repeated header\n")
+    if not host_allowed(host, port):  # also for /ws: rebinding must not reach it
+        return _text(403, "Forbidden host\n")
     if path == "/ws":
         return None
-    if not host_allowed(request.headers.get("Host"), port):
-        return _text(403, "Forbidden host\n")
     if path in ("/chat", "/dashboard"):
         return _response(
             200,
@@ -93,8 +121,7 @@ async def handle(request: Any, *, port: int, token: str, ask: AskFn) -> Any | No
     if path == "/orb/health":
         return _text(200, "ok\n")
     if path == "/orb/ask":
-        given = request.headers.get("X-Kairo-Token") or ""
-        if not token or not hmac.compare_digest(given.encode(), token.encode()):
+        if not token_matches(given, token):
             return _text(401, "Missing or wrong Kairo token\n")
         text = (parse_qs(parts.query).get("text") or [""])[0].strip()
         if not text or len(text) > MAX_TEXT:

@@ -28,6 +28,7 @@ from kairo.assistant.contracts import (
     Action,
     ActionResult,
     Decision,
+    Origin,
     PolicyDecision,
     RiskLevel,
     Topic,
@@ -352,6 +353,28 @@ class Executor:
             speaker_verified=action.speaker_verified,
             request_id=action.request_id,
         )
+        spec = self.registry.spec_for(original.tool)
+        owner_asked = action.origin is Origin.TEXT or (
+            action.origin is Origin.VOICE and action.speaker_verified
+        )
+        if not owner_asked and spec is not None and spec.risk >= RiskLevel.L2:
+            # The model, a remote request or an unverified voice asked to reverse
+            # a consequential action (re-install a removed extension, ...): that
+            # needs the owner's own yes, like the forward action did.
+            what = token.description or original.tool
+            ask = PolicyDecision(
+                Decision.CONFIRM,
+                RiskLevel.L2,
+                "undoing a consequential action",
+                "undo",
+                f"Undo this: {what}?",
+            )
+            outcome = await self._confirm(reverse, ask)
+            if not outcome.approved:
+                self.stats.denied += 1
+                return ActionResult(
+                    ok=False, message="Okay, I won't undo it.", error=outcome.value
+                )
         try:
             out = await asyncio.wait_for(
                 provider.run(reverse), self.timeout_for(token.tool)

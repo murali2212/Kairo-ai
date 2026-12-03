@@ -43,13 +43,14 @@ def warm() -> None:
     _load()
 
 
-def redact_text(text: str) -> str:
-    """Redact secrets inside free text and cap its length."""
+def redact_text(text: str, *, limit: int | None = MAX_STRING) -> str:
+    """Redact secrets inside free text and cap its length (``limit=None``: no cap,
+    for text a person must see in full, such as a confirmation prompt)."""
     for fn in _redactors or _load():
         text = fn(text)
     text = _INLINE.sub(lambda m: m.group(1) + REDACTED, text)
-    if len(text) > MAX_STRING:
-        text = text[:MAX_STRING] + f"...[+{len(text) - MAX_STRING} chars]"
+    if limit is not None and len(text) > limit:
+        text = text[:limit] + f"...[+{len(text) - limit} chars]"
     return text
 
 

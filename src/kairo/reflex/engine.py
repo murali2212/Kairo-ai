@@ -63,6 +63,25 @@ from kairo.reflex.text import (
 
 MAX_INPUT_CHARS = 400
 MAX_LEARN_TOKENS = 16
+RESERVED_TOOLS = frozenset(
+    {
+        "assistant.cancel",
+        "assistant.undo",
+        "system.power",
+        "system.lock",
+        "keys.request",
+        "keys.remove",
+        "models.switch",
+        "models.use_local",
+        "models.use_cloud",
+        "extend.inspect_repo",
+        "extend.install_repo",
+        "extend.remove",
+    }
+)
+"""Built-in phrases that reach these tools can never be redefined by a taught
+shortcut: "stop", "undo" and the model/key/extension commands must always do
+what they say, whoever taught Kairo a new phrase."""
 
 RULES = [
     rule_control,
@@ -210,7 +229,7 @@ class Reflex:
         u = Utterance.of(text)
         if not u.text:
             return ReflexResult(handled=False)
-        taught = self._teach(u, dry=dry)
+        taught = self._teach(u, origin, dry=dry)
         if taught is not None:
             return taught
         forgot = self._forget_cmd(u, dry=dry)
@@ -266,11 +285,24 @@ class Reflex:
 
     # ---- teaching / forgetting
 
-    def _teach(self, u: Utterance, *, dry: bool) -> ReflexResult | None:
+    def _reserved(self, name: str) -> bool:
+        """Does the built-in grammar already give *name* a protected meaning?"""
+        p = self.grammar.parse(Utterance.of(name), self._ctx())
+        return p is not None and any(s.tool in RESERVED_TOOLS for s in p.steps)
+
+    def _teach(self, u: Utterance, origin: Origin, *, dry: bool) -> ReflexResult | None:
         splits = parse_teach(u.segmented)
         if splits is None:
             return None
+        if origin is Origin.REMOTE:  # a phone must not plant triggers for the PC
+            return ReflexResult(
+                handled=True, reply="I can only learn new phrases from you at the PC."
+            )
         for name, body in splits:
+            if self._reserved(name):
+                return ReflexResult(
+                    handled=True, reply=f"I can't change what “{name}” does."
+                )
             p = self.grammar.parse(Utterance.of(body), self._ctx())
             if p is None or not p.steps:
                 continue
@@ -325,7 +357,7 @@ class Reflex:
     def _exact(self, u: Utterance) -> Entry | None:
         named = self._find_named(u.text)
         if named is not None:
-            return named
+            return None if self._reserved(u.text) else named
         if has_deixis(u.text):
             return None
         entry = self.store.get(matching.phrase_key(u.text))
