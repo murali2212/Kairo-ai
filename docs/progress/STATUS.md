@@ -19,13 +19,22 @@ Design: `docs/KAIRO_SPEC.md`. Try it on Windows: `docs/QUICKSTART-WINDOWS.md`.
 | Skills | `skills/`, `kairo.skillpack` | 22 first-party skills (video editing, captions, social media, content, thumbnails, research, resource gathering with license checks, screen teaching, power-user, documents, repo install and more) with real FFmpeg/image/download tests; `skills.list`/`skills.use`; the brain injects the top matches. FFmpeg must be installed on the PC |
 | On-screen drawing | `desktop/overlay`, `kairo.eyes` | transparent click-through overlay on every monitor (arrows, circles, highlights, steps, charts, diagrams); Kairo starts it. Compiled and self-tested (pixel checks) on windows-latest; Python drawing toolkit + `overlay.draw`/`clear`, `screen.capture`/`ocr` tools |
 
-## In progress / not started
+## Known residual risks (accepted, documented)
+- Keystroke route into a terminal is a deny-list: `apps.open PowerShell` then typing `del <file>` then Enter is still auto-allowed (needs focused-window awareness).
+- Guardian's protected Kairo state folders are the default locations; a custom `KAIRO_HOME` is not protected.
+- An API key with no known prefix inside an utterance over 400 characters can reach the model.
+- Unknown voices can still run L1 actions (voice ID is enforced for L2 confirmation only).
+- Guardian rules files are not loaded by the daemon yet (default policy only).
+- Not yet tried on real hardware: mic, wake word, GPU/local models, how the overlay looks on screen.
+
+## Not started
 | Part | State | Remaining |
 |---|---|---|
-| QA + red team + final report | not started | independent attack tests on the integrated build; `python scripts/kairo_report.py` |
+| Final polish | not started | run on the laptop and fix what real use shows |
+| Red-team pass | `tests/redteam/` | independent attack pass: 14 findings fixed with regression tests (Kairo's own state files, keystroke route into a terminal, move/copy write checks, runnable extensions, taint gaps, secrets in history/tool results, taught shortcuts overriding stop/undo, undo skipping Guardian, long-command prompts, MCP env, local web edge cases). Everyday actions still run instantly |
 
 ## Tests
-Full suite 13,009 passed / 0 failed (Linux). Windows CI (`Kairo on Windows`): runs the assistant layer on a real
+Full suite 13,368 passed / 0 failed (Linux). Windows CI (`Kairo on Windows`): runs the assistant layer on a real
 Windows desktop; the last known failure (a stale test path) is fixed.
 
 ## Working agreement (token budget)
