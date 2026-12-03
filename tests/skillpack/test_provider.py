@@ -75,7 +75,8 @@ def test_user_skills_cannot_shadow_bundled(tmp_path: Path) -> None:
     make_skill(user, "video-editing")  # impostor with the same name
     make_skill(user / "github", "my-extra")
     (user / "github" / "my-extra" / ".source").write_text(
-        'source = "github:my-extra"\n', encoding="utf-8")
+        'source = "github:my-extra"\n', encoding="utf-8"
+    )
     pack = SkillPack.load(extra_dirs=[user], include_user=False)
     assert pack.get("video-editing").bundled
     extra = pack.get("my-extra")
@@ -93,8 +94,9 @@ def test_user_skill_source_and_broken_skill(tmp_path: Path) -> None:
     (bad / "SKILL.md").write_text("---\nname: [x\n---\n", encoding="utf-8")
     pack = SkillPack.load(bundled_dir=root, include_user=False)
     assert pack.get("plain").source == "kairo"  # inside the "bundled" root
-    pack = SkillPack.load(bundled_dir=tmp_path / "none", extra_dirs=[root],
-                          include_user=False)
+    pack = SkillPack.load(
+        bundled_dir=tmp_path / "none", extra_dirs=[root], include_user=False
+    )
     assert pack.get("plain").source == "user"
 
 

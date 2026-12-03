@@ -36,9 +36,19 @@ needs_ffmpeg = pytest.mark.skipif(
 
 def ffprobe(path: Path) -> dict:
     out = subprocess.run(
-        ["ffprobe", "-v", "error", "-print_format", "json", "-show_format",
-         "-show_streams", str(path)],
-        capture_output=True, text=True, check=True,
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-print_format",
+            "json",
+            "-show_format",
+            "-show_streams",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     return json.loads(out)
 
@@ -58,17 +68,41 @@ def media(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     root = tmp_path_factory.mktemp("media")
     video = root / "talk.mp4"
     _ffmpeg(
-        "-f", "lavfi", "-i", "testsrc=size=640x360:rate=30:duration=6",
-        "-f", "lavfi", "-i", "sine=frequency=440:duration=6",
-        "-filter_complex", "[1:a]volume='if(between(t,2,3.5),0,1)':eval=frame[a]",
-        "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "ultrafast",
-        "-c:a", "aac", "-shortest", str(video),
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=size=640x360:rate=30:duration=6",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=6",
+        "-filter_complex",
+        "[1:a]volume='if(between(t,2,3.5),0,1)':eval=frame[a]",
+        "-map",
+        "0:v",
+        "-map",
+        "[a]",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-c:a",
+        "aac",
+        "-shortest",
+        str(video),
     )
     music = root / "music.wav"
     _ffmpeg("-f", "lavfi", "-i", "sine=frequency=220:duration=3", str(music))
     silent = root / "silent.mp4"
     _ffmpeg(
-        "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=2",
-        "-c:v", "libx264", "-preset", "ultrafast", str(silent),
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=size=320x240:rate=25:duration=2",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        str(silent),
     )
     return {"video": video, "music": music, "silent": silent, "root": root}

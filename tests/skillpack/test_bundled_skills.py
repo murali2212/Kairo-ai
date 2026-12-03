@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
-import tomllib
 from pathlib import Path
 
 import pytest
+import tomllib
 
 from kairo.assistant.contracts import TOOL_CATALOG
 from kairo.skillpack import SkillPack, validate_skill_dir
-from kairo.skillpack.frontmatter import parse_summary, parse_triggers, read_skill_document
+from kairo.skillpack.frontmatter import (
+    parse_summary,
+    parse_triggers,
+    read_skill_document,
+)
 from kairo.skillpack.pack import bundled_skills_dir, iter_skill_dirs
 from kairo.skills.loader import discover_skills, load_skill_directory
 from kairo.skills.parser import SkillParser
@@ -17,16 +21,39 @@ from kairo.skills.parser import SkillParser
 from .conftest import SKILLS_DIR
 
 REQUIRED = {
-    "video-editing", "captions-subtitles", "social-media-manager", "content-creation",
-    "thumbnails-and-graphics", "web-research", "resource-gathering", "screen-teaching",
-    "explain-with-visuals", "windows-power-user", "file-organizer", "documents-office",
-    "email-and-calendar", "meeting-notes", "coding-delegation",
-    "data-analysis-and-charts", "presentation-builder", "shopping-research",
-    "travel-planning", "learning-tutor", "model-management", "repo-install",
+    "video-editing",
+    "captions-subtitles",
+    "social-media-manager",
+    "content-creation",
+    "thumbnails-and-graphics",
+    "web-research",
+    "resource-gathering",
+    "screen-teaching",
+    "explain-with-visuals",
+    "windows-power-user",
+    "file-organizer",
+    "documents-office",
+    "email-and-calendar",
+    "meeting-notes",
+    "coding-delegation",
+    "data-analysis-and-charts",
+    "presentation-builder",
+    "shopping-research",
+    "travel-planning",
+    "learning-tutor",
+    "model-management",
+    "repo-install",
 }
 SKILL_DIRS = sorted(iter_skill_dirs(SKILLS_DIR))
-PERMISSIVE = {"MIT", "MIT-0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause",
-              "CC-BY-4.0", "CC0-1.0"}
+PERMISSIVE = {
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC-BY-4.0",
+    "CC0-1.0",
+}
 
 
 def test_bundled_dir_is_found() -> None:
@@ -40,7 +67,9 @@ def test_required_skills_present() -> None:
 @pytest.mark.parametrize("skill_dir", SKILL_DIRS, ids=lambda p: p.name)
 def test_skill_parses_and_validates(skill_dir: Path) -> None:
     doc = read_skill_document(skill_dir)
-    manifest = SkillParser().parse_frontmatter(doc.frontmatter, markdown_content=doc.body)
+    manifest = SkillParser().parse_frontmatter(
+        doc.frontmatter, markdown_content=doc.body
+    )
     assert manifest.name == skill_dir.name
     loaded = load_skill_directory(skill_dir)
     assert loaded.name == skill_dir.name

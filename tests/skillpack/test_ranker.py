@@ -88,13 +88,18 @@ def test_phrase_bonus_breaks_ties() -> None:
 
 
 def _synthetic(n: int) -> list[SkillDoc]:
-    words = ("video audio social image file email model chart web travel shop "
-             "code teach screen word excel slide meeting music caption").split()
+    words = (
+        "video audio social image file email model chart web travel shop "
+        "code teach screen word excel slide meeting music caption"
+    ).split()
     return [
         SkillDoc(
             f"skill-{i}",
             " ".join(words[(i + j) % len(words)] for j in range(40)),
-            tuple(f"{words[i % len(words)]} {words[(i + k) % len(words)]}" for k in range(12)),
+            tuple(
+                f"{words[i % len(words)]} {words[(i + k) % len(words)]}"
+                for k in range(12)
+            ),
         )
         for i in range(n)
     ]
@@ -102,8 +107,12 @@ def _synthetic(n: int) -> list[SkillDoc]:
 
 def test_benchmark_100_skills_under_5ms() -> None:
     ranker = SkillRanker(_synthetic(100))
-    queries = ["cut my video into reels and add music", "I don't know how, guide me",
-               "post this caption on social", "make a chart from excel"] * 25
+    queries = [
+        "cut my video into reels and add music",
+        "I don't know how, guide me",
+        "post this caption on social",
+        "make a chart from excel",
+    ] * 25
     ranker.rank(queries[0])  # warm
     worst = 0.0
     for q in queries:

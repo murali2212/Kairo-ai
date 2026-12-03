@@ -252,7 +252,7 @@ class SkillPack:
                     name=name,
                     description=managed.description,
                     path=resolved,
-                    body=managed.markdown_content,
+                    body=managed.markdown_content.lstrip("\r\n"),
                     bundled=bundled_root is not None
                     and resolved.is_relative_to(bundled_root),
                     source=_source_of(resolved, bundled_root, managed.metadata),

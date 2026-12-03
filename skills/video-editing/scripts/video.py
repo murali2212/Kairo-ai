@@ -516,9 +516,16 @@ def change_speed(
 
 
 def escape_filter_path(path: str | Path) -> str:
-    """Escape a path for use inside an ffmpeg filter argument (Windows-safe)."""
+    """Quote a path as one ffmpeg filter option value (Windows-safe).
+
+    ffmpeg unescapes twice: the filter's own option parser (``\\``, ``:`` and
+    ``'`` need a backslash) and then the filtergraph parser (inside quotes a
+    backslash is literal, and a quote is written ``'\\''``). Returns the value
+    already wrapped in single quotes, so it can follow ``subtitles=`` directly.
+    """
     p = Path(path).resolve().as_posix()
-    return p.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+    p = p.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+    return "'" + p.replace("'", "'\\''") + "'"
 
 
 DEFAULT_CAPTION_STYLE = (
@@ -547,9 +554,9 @@ def burn_captions(
         raise VideoError(f"No such subtitle file: {subs}")
     escaped = escape_filter_path(subs)
     if subs.suffix.lower() == ".ass":
-        vf = f"ass='{escaped}'"
+        vf = f"ass={escaped}"
     else:
-        vf = f"subtitles='{escaped}'"
+        vf = f"subtitles={escaped}"
         if style:
             vf += f":force_style='{style}'"
     args = ["-i", str(src), "-vf", vf, "-map", "0:v", "-map", "0:a?"]

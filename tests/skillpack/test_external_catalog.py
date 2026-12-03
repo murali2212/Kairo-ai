@@ -3,15 +3,32 @@
 from __future__ import annotations
 
 import re
+
 import tomllib
 
 from .conftest import SKILLS_DIR
 
-PERMISSIVE = {"MIT", "MIT-0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause",
-              "CC-BY-4.0", "CC0-1.0"}
+PERMISSIVE = {
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC-BY-4.0",
+    "CC0-1.0",
+}
 KNOWN = PERMISSIVE | {"none", "AGPL-3.0", "GPL-3.0", "proprietary"}
-FIELDS = {"name", "source", "license", "install", "recommended", "vendored",
-          "domain", "purpose", "notes"}
+FIELDS = {
+    "name",
+    "source",
+    "license",
+    "install",
+    "recommended",
+    "vendored",
+    "domain",
+    "purpose",
+    "notes",
+}
 _INSTALL = re.compile(
     r"^(kairo skill install (hermes|openclaw):[a-z0-9-]+(/[a-z0-9-]+)?"
     r"|kairo skill install github:[<>a-z0-9-]+ --url https://github\.com/[\w.-]+/[\w.-]+"

@@ -51,21 +51,28 @@ def split_frontmatter(raw: str) -> SkillDocument:
         rest = rest[2:]
     elif rest.startswith("\n"):
         rest = rest[1:]
-    end = rest.find("\n---")
-    if end == -1:
-        raise FrontmatterError("Unterminated frontmatter block (missing closing '---')")
+    if rest.startswith("---"):  # empty block: "---\n---"
+        block, after = "", rest[3:]
+    else:
+        end = rest.find("\n---")
+        if end == -1:
+            raise FrontmatterError(
+                "Unterminated frontmatter block (missing closing '---')"
+            )
+        block, after = rest[:end], rest[end + 4 :]
     try:
-        data = yaml.safe_load(rest[:end])
+        data = yaml.safe_load(block)
     except yaml.YAMLError as exc:
         raise FrontmatterError(f"Invalid YAML frontmatter: {exc}") from exc
     if data is None:
         data = {}
     if not isinstance(data, dict):
         raise FrontmatterError("Frontmatter must be a YAML mapping")
-    body = rest[end + 4 :]
-    # Drop the remainder of the closing delimiter line.
-    newline = body.find("\n")
-    body = body[newline + 1 :] if newline != -1 else ""
+    # Drop the remainder of the closing delimiter line, then blank lines before
+    # the first heading, so the body starts at its first real line.
+    newline = after.find("\n")
+    body = after[newline + 1 :] if newline != -1 else ""
+    body = body.lstrip("\r\n")
     return SkillDocument(frontmatter=data, body=body)
 
 
