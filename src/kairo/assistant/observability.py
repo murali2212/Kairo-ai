@@ -29,6 +29,10 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"xox[abprs]-[0-9A-Za-z\-]{10,}"),
     re.compile(r"AIza[0-9A-Za-z_\-]{30,}"),
     re.compile(r"gsk_[A-Za-z0-9]{20,}"),
+    re.compile(
+        r"(?<![\w/])(?:github_pat_|hf_|xai-|pplx-|r8_|fw_|csk-|nvapi-|tvly-"
+        r"|[sr]k_(?:live|test)_)[A-Za-z0-9_\-]{12,}"
+    ),
     re.compile(r"(?i)bearer\s+[A-Za-z0-9_\-.=]{16,}"),
     re.compile(
         r"(?i)((?:api[_-]?key|token|secret|password|authorization)"

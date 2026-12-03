@@ -46,7 +46,7 @@ from kairo.assistant.interfaces import (
     RouterEngine,
 )
 from kairo.assistant.llm import BrainLoop, LLMError, LLMResult, TurnState
-from kairo.assistant.observability import Tracer, TurnTrace
+from kairo.assistant.observability import Tracer, TurnTrace, redact
 from kairo.assistant.orb import OrbTracker
 from kairo.assistant.speech import Speaker, raise_if_cancelling
 from kairo.assistant.tasks import TaskBoard
@@ -178,7 +178,7 @@ class TurnManager:
         task = asyncio.current_task()
         assert task is not None
         self._active[turn_id] = (task, state)
-        trace = self.tracer.begin(text, turn_id)
+        trace = self.tracer.begin(redact(text), turn_id)
         self.orb.turn_started()
         ok = True
         try:
@@ -204,9 +204,12 @@ class TurnManager:
     async def _run_turn(
         self, text: str, state: TurnState, trace: TurnTrace
     ) -> TurnOutcome:
+        # Reflex sees the raw words (its secret guard needs them); everything
+        # after it (router, models, history, traces) only gets a redacted copy.
+        spoken, text = text, redact(text)
         with trace.span("reflex"):
             try:
-                reflex = self.reflex.handle(text, origin=state.origin)
+                reflex = self.reflex.handle(spoken, origin=state.origin)
             except Exception:
                 logger.exception("reflex.handle failed")
                 reflex = None
