@@ -1,29 +1,40 @@
-# Kairo build status (paused 2026-11-30 for the owner's weekly usage limit)
+# Kairo build status (updated 2026-12-03)
 
-## Done: merged into `develop`, tested
+Goal: an instant, voice-first Jarvis-style assistant for Windows. Any API key or local model, full
+PC control with safety, learns what you repeat, teaches by drawing on screen, installs repos on request.
+Design: `docs/KAIRO_SPEC.md`. Try it on Windows: `docs/QUICKSTART-WINDOWS.md`.
+
+## Done and merged into `develop`
 | Part | Package | Notes |
 |---|---|---|
-| Assistant core | `kairo.assistant` | bus, executor, brain/LLM loop, tasks, IPC (docs/ui-protocol.md), daemon, `kairo assistant` CLI |
-| Guardian | `kairo.guardian` | risk levels, PowerShell/cmd analysis, rules, hash-chained audit, undo, panic |
+| Assistant core | `kairo.assistant` | bus, executor (every action goes through Guardian), brain/LLM loop, tasks, UI protocol, chat page, `/orb/ask` |
+| Guardian | `kairo.guardian` | risk levels, PowerShell/cmd analysis, rules, hash-chained audit, undo, panic. Fails closed |
 | Reflex + Router | `kairo.reflex`, `kairo.router` | zero-AI commands, learned replays, shortcuts, routing |
-| Hands | `kairo.hands` | Windows control + fake desktop; live tests pass on windows-latest |
-| Models + Local | `kairo.models`, `kairo.local` | 18 providers, fallback, vault, voice model switching; local setup untested (needs GPU laptop) |
-| Desktop orb + dashboard | `desktop/orb`, `kairo.assistant.web` | Murali's orb with "hey kairo" wake phrase, sends commands to Kairo and speaks replies (Windows speech); double-click opens the dashboard. Built and launched on windows-latest CI; not yet tried on the laptop. Try it: docs/QUICKSTART-WINDOWS.md |
+| Hands | `kairo.hands` | Windows control + simulated desktop; live tests pass on windows-latest |
+| Models + Local | `kairo.models`, `kairo.local` | 18 providers, fallback, key vault, switch by voice or in the chat box; local setup untested (needs GPU laptop) |
+| Voice | `kairo.voice` | streaming STT/TTS, VAD, smart turn, barge-in, voice ID, echo cancel. **Off by default** (`assistant.voice_engine`): the orb uses Windows speech today. Needs a trained "hey kairo" model and keys/models |
+| Extend | `kairo.extend` | inspect/install/list/remove a GitHub repo as tools, skills or MCP server; secrets scrubbed from its servers |
+| Desktop orb + chat box | `desktop/orb`, `assistant/web.py`, `static/chat.html` | Murali's orb, "hey kairo", double-click opens a chat box with a model picker |
+| Safety hardening | `kairo.security.confirm` | inherited `kairo ask` / server agents no longer auto-approve confirmations |
 
-Tests: full suite 12,529 passed / 0 failed (Linux). Windows CI (`Kairo on Windows`): 2,318 passed / 0 failed, orb compiled.
-
-## Paused: work in progress on pushed branches (not reviewed, not merged)
-| Branch | Approx. state | Remaining |
+## In progress / not started
+| Part | State | Remaining |
 |---|---|---|
-| `feat/voice` | ~75% | phrase chunker, dictation, final tests, report |
-| `feat/eyes-desktop` | ~60% | orb host, double-click dashboard, overlay renderer, protocol client (incl. `ui.key_request`), Playwright screenshots |
-| `feat/extend` | ~50% | installer, registrations, install tests |
-| `feat/skills` | ~40% | most first-party skills, external catalog, `kairo.skillpack` provider + tests |
+| Skills | branch `feat/skills` (pushed, WIP) | finish `kairo.skillpack` + tests, then merge |
+| On-screen drawing (Eyes) | branch `feat/eyes-desktop` (pushed, WIP) | scope cut: keep ONLY the drawing overlay (arrows/circles/charts/diagrams) and screen capture/OCR; drop its own orb/dashboard windows (the owner's orb + chat box replace them) |
+| QA + red team + final report | not started | independent attack tests on the integrated build; `python scripts/kairo_report.py` |
+
+## Tests
+Full suite 12,714 passed / 0 failed (Linux). Windows CI (`Kairo on Windows`): runs the assistant layer on a real
+Windows desktop; the last known failure (a stale test path) is fixed.
+
+## Working agreement (token budget)
+One agent at a time, small integration fixes done directly, area tests while iterating, full suite once, CI
+failures read through annotations only. See "How to resume".
 
 ## How to resume
-1. For each paused branch: check it out in its own worktree, `uv sync --extra dev --extra server`,
-   build/install the Rust extension (see README), `git merge develop`, then continue the brief in
-   `docs/progress/AGENT_BRIEF.md` plus that part's section of `docs/KAIRO_SPEC.md`.
-2. Lead reviews each branch (tests, lint, spot checks), merges into `develop`, runs the full suite.
-3. Independent QA / red-team pass, then the test report: `python scripts/kairo_report.py`.
-4. Owner laptop checklist: tests marked `windows_only`, `needs_gpu`, `needs_mic`.
+1. Say "continue Kairo". Check `date -u` against the usage limit first.
+2. Finish Skills: resume the work on `feat/skills`, `git merge develop`, tests, merge.
+3. Drawing overlay from `feat/eyes-desktop` (see scope above).
+4. QA/red team, then the report.
+5. Laptop checklist: tests marked `windows_only`, `needs_gpu`, `needs_mic`; try the orb with a real mic.

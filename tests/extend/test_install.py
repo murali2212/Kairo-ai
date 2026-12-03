@@ -60,7 +60,7 @@ async def test_python_cli_install_run_list_remove_undo(
         == "Done. hello-cli is installed. I can now use the command hello-cli."
     )
     target = home / "extensions" / "hello-cli"
-    assert (target / "venv" / "bin" / "hello-cli").exists()
+    assert venv_exe(target / "venv", "hello-cli").exists()
     cfg = (target / "venv" / "pyvenv.cfg").read_text()
     assert "include-system-site-packages = false" in cfg
     record = json.loads((target / "extension.json").read_text())
