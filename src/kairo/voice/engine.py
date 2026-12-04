@@ -57,6 +57,12 @@ WAKE_TEXT = re.compile(
 SpeculationFn = Callable[[Transcript], Any]
 
 
+def strip_wake_text(text: str) -> str:
+    """``text`` without a leading wake phrase (unchanged if that is all it is)."""
+    match = WAKE_TEXT.match(text)
+    return (text[match.end() :].strip() or text) if match else text
+
+
 class KairoVoice:
     """Real-time, streaming, interruptible voice engine."""
 
@@ -372,6 +378,9 @@ class KairoVoice:
             if not final.text:
                 self._spawn(self._acknowledge())
                 return
+        elif final is not None and self.cfg.require_wake_text:
+            # The name repeated on a follow-up is not part of the command.
+            final.text = strip_wake_text(final.text)
         if final is None or not final.text.strip():
             self.events.emit(Topic.LISTENING, {"on": False, "turn_id": turn.turn_id})
             self._resolve_dictation("")

@@ -96,3 +96,8 @@ Engine replay in real time, `small.en`, clips 01-09 each starting with "Hey Kair
 - After one wake phrase, unrelated talk within the follow-up window is delivered as commands.
 - Several clips reach full scale (peak 32767): the mic level may be high enough to clip.
 - The 60 s monologue was not transcribed inside the replay's window; it needs a longer run.
+- **False wakes:** none on clips 11-13 (no wake phrase, about 130 s of the owner talking). Ordinary room sound
+  (fan, typing, video, another person) has not been tested.
+- **Mic level:** at most 0.0006% of samples at full scale in any clip, so clipping is not the cause of mishearing.
+- **60 s monologue:** transcribed whole through the engine (55 s of speech, ready 15 s after it ended). It had no
+  wake phrase, so it was not delivered; acceptance check 1 is not yet shown.

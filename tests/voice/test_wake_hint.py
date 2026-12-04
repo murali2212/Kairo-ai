@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from kairo.speech.faster_whisper import _probably_noise
-from kairo.voice.engine import WAKE_TEXT
+from kairo.voice.engine import WAKE_TEXT, strip_wake_text
 
 
 @pytest.mark.parametrize("name", ["Kairo", "Kiora", "Kura", "Kyura", "Kira"])
@@ -31,3 +31,15 @@ def test_hint_hallucinations_are_dropped(
 ) -> None:
     segment = SimpleNamespace(no_speech_prob=no_speech, avg_logprob=logprob)
     assert _probably_noise(segment) is noise
+
+
+@pytest.mark.parametrize(
+    ("heard", "command"),
+    [
+        ("Hey Kiora. what time is it?", "what time is it?"),
+        ("close it", "close it"),
+        ("Hey Kairo.", "Hey Kairo."),
+    ],
+)
+def test_name_is_removed_from_follow_ups(heard: str, command: str) -> None:
+    assert strip_wake_text(heard) == command
