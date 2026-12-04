@@ -84,6 +84,8 @@ class ProviderFactory:
         if name == "faster-whisper":
             from kairo.voice.stt.batch import faster_whisper_stt
 
+            if self.cfg.require_wake_text:  # teach Whisper how the name is spelled
+                o.setdefault("initial_prompt", f"{self.cfg.wake_phrase.title()}.")
             return faster_whisper_stt(clock=self._clock, **o)
         raise ValueError(f"unknown STT provider {name!r}")
 

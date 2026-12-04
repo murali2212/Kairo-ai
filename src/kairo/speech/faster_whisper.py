@@ -24,6 +24,13 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
+def _probably_noise(segment: object) -> bool:
+    return (
+        getattr(segment, "no_speech_prob", 0.0) > 0.5
+        and getattr(segment, "avg_logprob", 0.0) < -0.8
+    )
+
+
 @SpeechRegistry.register("faster-whisper")
 class FasterWhisperBackend(SpeechBackend):
     """Local speech-to-text using Faster-Whisper (CTranslate2)."""
@@ -41,6 +48,9 @@ class FasterWhisperBackend(SpeechBackend):
         self._device = device
         self._compute_type = compute_type
         self._model: Optional[WhisperModel] = None
+        # Vocabulary hint (a name Whisper does not know). With it Whisper can
+        # "hear" the hint in noise, so likely non-speech is then dropped.
+        self.initial_prompt = ""
         self._last_error: Optional[str] = None
 
     def _resolve_compute_type(self) -> str:
@@ -131,8 +141,13 @@ class FasterWhisperBackend(SpeechBackend):
                     kwargs["hotwords"] = hotwords
                     kwargs["vad_filter"] = True
 
+                if self.initial_prompt:
+                    kwargs["initial_prompt"] = self.initial_prompt
+
                 segments_iter, info = model.transcribe(tmp.name, **kwargs)
                 segments_list = list(segments_iter)
+                if self.initial_prompt:
+                    segments_list = [s for s in segments_list if not _probably_noise(s)]
             finally:
                 try:
                     os.unlink(tmp.name)

@@ -51,7 +51,7 @@ EXIT_CONVERSATION = re.compile(
 )
 # "Hey Kairo" as local speech-to-text tends to spell it.
 WAKE_TEXT = re.compile(
-    r"^\W*(?:hey|hi|hello|okay|ok)\W+(?:kai?ro|cairo|ky?ro|kiro|karo|keiro|gyro)\b\W*",
+    r"^\W*(?:hey|hi|hello|okay|ok)\W+(?:kai?ro|cairo|ky?ro|kiro|karo|keiro|gyro|kiora|ky?ura|kira)\b\W*",
     re.IGNORECASE,
 )
 SpeculationFn = Callable[[Transcript], Any]

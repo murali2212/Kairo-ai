@@ -70,7 +70,7 @@ So streaming STT alone will not fix it: the engine must keep listening while a t
 - **ElevenLabs unreachable:** the websocket uses the library's default connect timeout (10 s as documented) and the
   same provider is tried twice, so a hanging network could mean about 20 s of silence. Not measured.
 
-### Not measured yet
+### Not measured yet (as of M0)
 - The 10 end-to-end turns (typed and spoken) that M0 asks for.
 - Spoken turns with the owner's microphone and voice, barge-in, a 60 s monologue.
 - Screen capture and vision turns, and the orb disappearing during them.
@@ -78,3 +78,21 @@ So streaming STT alone will not fix it: the engine must keep listening while a t
 ### What this hardware allows
 Fully local "< 1.2 s to first sound" is unlikely here: `base.en` alone takes longer. A streaming local STT model
 has not been tried yet. The cloud target needs streaming STT and a warm TTS connection.
+
+## Owner's recordings replayed (2026-12-04, local STT only, nothing executed)
+Engine replay in real time, `small.en`, clips 01-09 each starting with "Hey Kairo":
+
+| | Commands delivered to Kairo | Transcript wait after the turn ends |
+|---|---|---|
+| Before | **0 / 9** ("Hey Kairo" written as "Take your", "Hey Kura", "Hey Kira") | 2.8-4.2 s |
+| With name hint, extra spellings, noise filter | **8 / 9** (screen clip still "Take your all") | 2.9-3.6 s |
+
+- Hint wording was chosen against these same clips, so expect a lower rate on new speech. Noise check was six
+  synthetic sounds, not real room noise.
+- Still misheard: "sky" once as "guy", "calculator" as "gel", "Gmail" as "my mail".
+- `base.en` is about 3x faster (about 1 s per command) but missed more words.
+- **Lost speech is reproduced:** in the long clips, words spoken while an earlier turn was transcribing are missing
+  from the engine's turns but present when the whole file is transcribed.
+- After one wake phrase, unrelated talk within the follow-up window is delivered as commands.
+- Several clips reach full scale (peak 32767): the mic level may be high enough to clip.
+- The 60 s monologue was not transcribed inside the replay's window; it needs a longer run.

@@ -73,6 +73,7 @@ def faster_whisper_stt(
     model_size: str = "base",
     device: str = "auto",
     compute_type: str = "int8",
+    initial_prompt: str = "",
     **kw: Any,
 ) -> SpeechBackendSTT:
     """faster-whisper through the platform adapter in :mod:`kairo.speech`."""
@@ -81,6 +82,7 @@ def faster_whisper_stt(
     backend = FasterWhisperBackend(
         model_size=model_size, device=device, compute_type=compute_type
     )
+    backend.initial_prompt = initial_prompt
     return SpeechBackendSTT(backend, **kw)
 
 
