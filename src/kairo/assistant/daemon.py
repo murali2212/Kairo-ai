@@ -53,6 +53,7 @@ from kairo.assistant.ipc import DEFAULT_PORT, IPCServer, jsonable
 from kairo.assistant.llm import BrainLoop
 from kairo.assistant.observability import Tracer
 from kairo.assistant.orb import VOICE_TOPICS, OrbTracker
+from kairo.assistant.phrases import PHRASES, Phrases
 from kairo.assistant.prompt import SkillMatcher
 from kairo.assistant.speech import Speaker
 from kairo.assistant.tasks import TaskBoard
@@ -180,6 +181,18 @@ def _voice_settings() -> dict[str, Any]:
     except Exception as exc:
         logger.warning("could not read [voice] settings: %s", exc)
         return {}
+
+
+def _with_phrases(voice: dict[str, Any]) -> dict[str, Any]:
+    """Varied wake replies, pre-rendered with the other common clips so they
+    play at once. Anything the owner set in ``[voice]`` wins."""
+    from kairo.voice.config import VoiceConfig
+
+    replies = list(voice.setdefault("wake_replies", list(PHRASES["wake"])))
+    clips = list(voice.get("common_clips", VoiceConfig().common_clips))
+    extra = [*replies, *PHRASES["action"], *PHRASES["think"]]
+    voice["common_clips"] = list(dict.fromkeys([*clips, *extra]))
+    return voice
 
 
 @dataclass(slots=True)
@@ -619,7 +632,7 @@ def build_kairo(
         },
     )
     if fake or cfg.voice_engine:
-        settings = None if fake else {"config": _voice_settings()}
+        settings = None if fake else {"config": _with_phrases(_voice_settings())}
         v = pick("voice", voice, "voice", "build_voice", TextVoice(), settings)
     elif voice is not None:
         v = pick("voice", voice, "voice", "build_voice", TextVoice())
@@ -653,7 +666,7 @@ def build_kairo(
         status["tools"] = SubsystemStatus(
             "real" if loaded else "fallback", ",".join(loaded) or "built-ins only"
         )
-    return Kairo(
+    kairo = Kairo(
         config=cfg,
         bus=bus,
         guardian=g,
@@ -665,6 +678,9 @@ def build_kairo(
         status=status,
         skills=skills,
     )
+    if not fake:
+        kairo.turns.config.phrases = Phrases()
+    return kairo
 
 
 __all__ = [

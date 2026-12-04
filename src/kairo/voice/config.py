@@ -63,6 +63,7 @@ class VoiceConfig:
         "Okay.",
         "Sorry, I missed that.",
     )
+    wake_replies: tuple[str, ...] = ("Yes?",)  # said after the wake phrase alone
     language: str = "en"
     barge_in: BargeInConfig = field(default_factory=BargeInConfig)
     turn: TurnConfig = field(default_factory=TurnConfig)
@@ -90,7 +91,8 @@ class VoiceConfig:
             elif key in ("cloud-fast", "local-gpu", "local-cpu", "hybrid"):
                 cfg.profiles[key] = dict(value)
             elif k in names and k not in ("extra", "profiles", "providers"):
-                setattr(cfg, k, tuple(value) if k == "common_clips" else value)
+                listed = k in ("common_clips", "wake_replies")
+                setattr(cfg, k, tuple(value) if listed else value)
             elif k in ("profiles", "providers") and isinstance(value, Mapping):
                 getattr(cfg, k).update({n: dict(v) for n, v in value.items()})
             else:

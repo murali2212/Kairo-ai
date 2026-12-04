@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
+import random
 import re
 from collections import deque
 from typing import Any, AsyncIterator, Callable
@@ -123,6 +124,7 @@ class KairoVoice:
         self._speculated: set[str] = set()
         self._synth = PhraseSynthesizer(profiles, clock, clips, config.common_clips)
         self.heard_text = ""
+        self._last_wake_reply = ""
         self.last_transcript: Transcript | None = None
         self.running = False
 
@@ -389,7 +391,10 @@ class KairoVoice:
 
     async def _acknowledge(self) -> None:
         """The wake phrase alone: answer, then wait for the command."""
-        await self.speak("Yes?")
+        options = [r for r in self.cfg.wake_replies if r != self._last_wake_reply]
+        reply = random.choice(options or list(self.cfg.wake_replies) or ["Yes?"])
+        self._last_wake_reply = reply
+        await self.speak(reply)
         self._follow_up_until = self.clock.now_ms() + 1000.0 * self.cfg.follow_up_s
 
     async def _deliver(self, turn: ListenTurn, final: Transcript, now: float) -> None:

@@ -48,6 +48,7 @@ from kairo.assistant.interfaces import (
 from kairo.assistant.llm import BrainLoop, LLMError, LLMResult, TurnState
 from kairo.assistant.observability import Tracer, TurnTrace, redact
 from kairo.assistant.orb import OrbTracker
+from kairo.assistant.phrases import Phrases, ack_category
 from kairo.assistant.speech import Speaker, raise_if_cancelling
 from kairo.assistant.tasks import TaskBoard
 from kairo.assistant.yesno import Answer, interpret
@@ -81,6 +82,7 @@ class BrainConfig:
     history_turns: int = 10
     ack_text: str = "One moment."
     agent_ack_text: str = "On it."
+    phrases: Phrases | None = None  # varied lines instead of the fixed ones
 
 
 @dataclass(slots=True)
@@ -272,7 +274,11 @@ class TurnManager:
             return await self._start_agent(text, state, decision)
         if decision.expected_ms > self.config.ack_threshold_ms:
             trace.mark("ack")
-            self.speaker.say_soon(self.config.ack_text)
+            ack = self.config.ack_text
+            if self.config.phrases is not None:
+                category = ack_category(text, decision.model_role)
+                ack = self.config.phrases.pick(category)
+            self.speaker.say_soon(ack)
         return await self._run_llm(text, state, trace, decision)
 
     async def _run_reflex(
@@ -437,6 +443,8 @@ class TurnManager:
 
         task = self.tasks.submit(_title(text), body)
         reply = self.config.agent_ack_text
+        if self.config.phrases is not None:
+            reply = self.config.phrases.pick("long_task")
         await self._answer(state.turn_id, reply, state)
         self._remember(text, reply, state)
         return TurnOutcome(
