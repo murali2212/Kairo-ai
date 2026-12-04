@@ -1,0 +1,63 @@
+# Kairo performance on the owner's laptop
+
+## M0 baseline (2026-12-04, no code changes)
+
+**Hardware:** Intel Core i3-N305 (8 cores), 7.7 GB RAM, Intel UHD graphics. **No discrete GPU.**
+**Voice setup found:** engine on; STT `faster-whisper small.en` int8 CPU for both profiles; TTS local Pocket or
+ElevenLabs (`cloud-fast`); wake phrase matched in the transcript; barge-in off; energy VAD (no Silero model).
+**Models:** Gemini 2.5 Flash for fast, smart, vision and code; Ollama fallbacks are listed but Ollama is not running.
+
+**Tests before changes** (`tests/assistant tests/reflex tests/voice`): 1119 passed, 4 skipped, 1 failed
+(`test_contracts_import_is_cheap_and_stdlib_only`: 257 ms against a 200 ms budget, run in parallel).
+
+### Stage timings (component benchmarks, synthetic audio, few samples each)
+
+| Stage | Measured | Target |
+|---|---|---|
+| Silence before the turn ends (from config, not timed) | 700 ms | |
+| STT `small.en` (configured), 2.5 s / 3.7 s audio, beam 5 | 5.2 s / 5.8 s | |
+| STT `small.en`, beam 1 | 4.8 s / 5.5 s | |
+| STT `base.en`, beam 5 | 1.9 s / 1.9 s | |
+| STT `base.en`, beam 1 | 1.6 s / 1.8 s | |
+| Reflex / router | 0-10 ms | |
+| Model first token, warm, 59 tools | 0.9-1.4 s | |
+| Model first token, warm, no tools | 0.8-1.3 s | |
+| Model, first request of a process | **fails** after 3.8-4.2 s | |
+| TTS Pocket (local), first audio | 1.6 s short, 3.2-3.8 s sentence | |
+| TTS ElevenLabs, connect / first audio (one sample) | 1.5 s / 2.0 s | |
+| `Get-StartApps` (app index) | 3.3 s, 109 apps | |
+| `apps.open` Microsoft Store (audit log, 3 runs) | 5.0-5.1 s | |
+| `models.list` (audit log) | about 2.3 s | |
+
+Both STT models transcribed the synthetic clips correctly. Synthetic speech is clean, so this says nothing about
+accuracy with the owner's voice.
+
+**Estimated** speech end to first sound for a model turn (sum of the rows above, not an end-to-end timing):
+about 9-11 s local, about 9 s with ElevenLabs. Targets: < 1.2 s local, < 0.7 s cloud.
+
+### Top 3 bottlenecks
+1. **STT:** batch `small.en` on this CPU takes about 5 s, and nothing is transcribed until the turn ends.
+2. **TTS start:** Pocket takes 1.6-3.8 s; ElevenLabs opens a new connection for each utterance (1.5 s).
+3. **Turn end and model start:** a fixed 700 ms silence, then about 1 s to the first token.
+
+### Bugs found while measuring
+- **Long speech is cut at any pause over 0.7 s.** Batch STT gives no partial text, so the turn detector cannot
+  tell a mid-sentence pause from the end.
+- **First question can fail** ("I can't reach a model"): Gemini misses the 1500 ms first-output budget on a cold
+  start and the fallback is an Ollama that is not running.
+- **The sentence that hits the ElevenLabs quota is never spoken.** The profile does switch to local, but the retry
+  uses the same provider and then gives up (reproduced with fake providers).
+- **Transcription confidence is not usable:** the Whisper adapter reports language probability. `avg_logprob`
+  is available from the model and is dropped.
+- **Local Piper voice does not load usable phonemes** (`phoneme_codepoints is empty`), so it is not a ready
+  faster fallback as downloaded.
+- **Mishearings in the audit log** (before the voice engine was configured): "micro store", "James" (typed,
+  probably "games"), `here.com`.
+
+### Not measured yet
+- Spoken turns with the owner's microphone and voice, barge-in, a 60 s monologue.
+- Screen capture and vision turns, and the orb disappearing during them.
+
+### What this hardware allows
+Fully local "< 1.2 s to first sound" is unlikely here: `base.en` alone takes longer. A streaming local STT model
+has not been tried yet. The cloud target needs streaming STT and a warm TTS connection.
