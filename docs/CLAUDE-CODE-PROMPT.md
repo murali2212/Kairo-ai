@@ -67,8 +67,16 @@ or a small extension; note Chrome blocks remote debugging on the default profile
 `browser.search` and a general `ui.search_in_app(app, query)` (focus, find the search box through UIA, type, Enter,
 verify). All through Guardian: opening and searching are L1; sending, buying, logging in and deleting stay L2.
 
-**M5. Speed.** After M1 to M4, re-measure and cut the next bottlenecks: fast model for easy turns (the heavy model only
-for hard ones), warm connections and prompt caching, shorter system prompt, app index cached at startup, smaller
+**M5. Speed.** After M1 to M4, re-measure and cut the next bottlenecks.
+*Fast action model (the owner's request):* use the quickest tool-calling model for action turns ("open", "search", "type",
+"click", anything that just needs picking the right tool), and the stronger model only for hard reasoning. Kairo already
+supports Groq and Cerebras (both known for very fast output and with free tiers), Gemini Flash, and local models through
+Ollama (a small Qwen3 on this GPU). Do not trust marketing: add a `kairo models bench` command that measures, for every
+provider the owner has a key for, time-to-first-token, tokens/second and whether tool calls come back valid, then set the
+`fast` role order from the measurements with automatic fallback (and keep the local model as the last fallback). Also check
+that the `fast` role is really used for action turns (see `src/kairo/models/catalog.py` and `router`), because the heavy
+model is the default for `smart` and `code`.
+Then continue: fast model for easy turns (the heavy model only for hard ones), warm connections and prompt caching, shorter system prompt, app index cached at startup, smaller
 screenshots sent to a fast vision model, parallel tool calls, shorter window-verify waits. Record before/after in `PERF.md`.
 
 **M6. Prove it.** Unit tests for each fix; `windows_only` live tests for the Store search, Chrome profile and orb
