@@ -1,6 +1,6 @@
 # Kairo performance on the owner's laptop
 
-## M0 baseline (2026-12-04, no code changes)
+## M0 baseline (2026-12-04, no code changes; INCOMPLETE: no end-to-end turns yet)
 
 **Hardware:** Intel Core i3-N305 (8 cores), 7.7 GB RAM, Intel UHD graphics. **No discrete GPU.**
 **Voice setup found:** engine on; STT `faster-whisper small.en` int8 CPU for both profiles; TTS local Pocket or
@@ -8,7 +8,7 @@ ElevenLabs (`cloud-fast`); wake phrase matched in the transcript; barge-in off; 
 **Models:** Gemini 2.5 Flash for fast, smart, vision and code; Ollama fallbacks are listed but Ollama is not running.
 
 **Tests before changes** (`tests/assistant tests/reflex tests/voice`): 1119 passed, 4 skipped, 1 failed
-(`test_contracts_import_is_cheap_and_stdlib_only`: 257 ms against a 200 ms budget, run in parallel).
+(`test_contracts_import_is_cheap_and_stdlib_only`: 257 ms against a 200 ms budget; it also fails when its file is run alone).
 
 ### Stage timings (component benchmarks, synthetic audio, few samples each)
 
@@ -54,7 +54,24 @@ about 9-11 s local, about 9 s with ElevenLabs. Targets: < 1.2 s local, < 0.7 s c
 - **Mishearings in the audit log** (before the voice engine was configured): "micro store", "James" (typed,
   probably "games"), `here.com`.
 
+### How the long-speech bug unfolds (from reading the code, not yet reproduced)
+1. A pause of 0.7 s ends the turn.
+2. `ListenTurn.feed` ignores audio once a turn is ending, but the engine keeps routing frames to that turn until
+   its transcript arrives. With `small.en` that is about 5 s (limit 20 s) of speech dropped; only 400 ms of
+   preroll survives.
+3. Speech still going on after that becomes a new follow-up turn, and a new turn cancels the one in progress, so
+   Kairo can act on a fragment.
+4. With energy VAD and wake-by-transcript, room noise also starts turns that block the mic while they transcribe.
+
+So streaming STT alone will not fix it: the engine must keep listening while a turn finalizes.
+
+### Also at risk
+- **Model timeouts are not only a cold start:** a warm first token with tools reached 1.36 s against the 1.5 s budget.
+- **ElevenLabs unreachable:** the websocket uses the library's default connect timeout (10 s as documented) and the
+  same provider is tried twice, so a hanging network could mean about 20 s of silence. Not measured.
+
 ### Not measured yet
+- The 10 end-to-end turns (typed and spoken) that M0 asks for.
 - Spoken turns with the owner's microphone and voice, barge-in, a 60 s monologue.
 - Screen capture and vision turns, and the orb disappearing during them.
 
