@@ -49,6 +49,11 @@ ENTER_CONVERSATION = re.compile(r"\blet'?s talk\b", re.IGNORECASE)
 EXIT_CONVERSATION = re.compile(
     r"\b(that'?s all|that is all|goodbye kairo)\b", re.IGNORECASE
 )
+# "Hey Kairo" as local speech-to-text tends to spell it.
+WAKE_TEXT = re.compile(
+    r"^\W*(?:hey|hi|hello|okay|ok)\W+(?:kai?ro|cairo|ky?ro|kiro|karo|keiro|gyro)\b\W*",
+    re.IGNORECASE,
+)
 SpeculationFn = Callable[[Transcript], Any]
 
 
@@ -210,6 +215,24 @@ class KairoVoice:
         if self._turn is not None and self._turn.manual:
             self._turn.end()
 
+    async def use_profile(self, name: str) -> tuple[bool, str]:
+        """Switch voice profile, only after the new voice has actually spoken."""
+        ok, why = self.profiles.availability().get(name, (False, "not configured"))
+        if not ok:
+            return False, why
+        previous = self.profiles.current.name
+        self.profiles.switch(name, "manual")
+        try:
+            tts = self.profiles.tts()
+            if self.clips is not None:
+                await asyncio.wait_for(self.clips.render(tts, "Yes?"), 30)
+        except Exception as exc:
+            self.profiles.switch(previous, f"voice test failed: {exc}")
+            return False, str(exc) or type(exc).__name__
+        if self.clips is not None:
+            self._spawn(self._prewarm_clips())
+        return True, ""
+
     def spoken_text(self) -> str:
         """Words of the last utterance that were actually played."""
         return self.heard_text
@@ -246,6 +269,10 @@ class KairoVoice:
                 trigger = "conversation" if self.mode == "conversation" else "follow_up"
                 self._start_turn(trigger, preroll=True)
             return
+        if self.mode == "wake" and self.wake is None and self.cfg.require_wake_text:
+            if is_speech:  # silent turn: nothing is reported until the phrase is heard
+                self._start_turn("wake_text", preroll=True)
+            return
         if self.mode == "wake" and self.wake is not None and self.wake.process(clean):
             self.events.emit(Topic.WAKE, {"phrase": self.cfg.wake_phrase})
             self._start_turn("wake", preroll=False)
@@ -278,6 +305,7 @@ class KairoVoice:
             on_partial=self._on_partial,
             on_signal=self._on_signal,
             on_error=self._on_stt_error,
+            final_timeout_ms=self.cfg.turn.final_timeout_ms,
         )
 
     def _start_turn(
@@ -286,9 +314,11 @@ class KairoVoice:
         turn = self._new_turn(trigger, manual=manual)
         self._turn = turn
         turn.start(list(self._preroll) if preroll else None)
-        self.events.emit(
-            Topic.LISTENING, {"on": True, "trigger": trigger, "turn_id": turn.turn_id}
-        )
+        if trigger != "wake_text":
+            self.events.emit(
+                Topic.LISTENING,
+                {"on": True, "trigger": trigger, "turn_id": turn.turn_id},
+            )
         self._spawn(self._finish_turn(turn))
         return turn
 
@@ -300,6 +330,8 @@ class KairoVoice:
         return True  # retry once with the (possibly new) profile's STT
 
     def _on_partial(self, turn: ListenTurn, t: Transcript) -> None:
+        if turn.trigger == "wake_text":
+            return
         if (
             turn.first_partial_ms is not None
             and turn.first_speech_ms is not None
@@ -331,11 +363,25 @@ class KairoVoice:
         now = self.clock.now_ms()
         if turn.finish_called_ms is not None and final is not None:
             self.profiles.report_latency("stt", now - turn.finish_called_ms)
+        if turn.trigger == "wake_text":
+            match = WAKE_TEXT.match(final.text) if final is not None else None
+            if match is None:
+                return  # not addressed to Kairo: drop it without a trace
+            self.events.emit(Topic.WAKE, {"phrase": self.cfg.wake_phrase})
+            final.text = final.text[match.end() :].strip()
+            if not final.text:
+                self._spawn(self._acknowledge())
+                return
         if final is None or not final.text.strip():
             self.events.emit(Topic.LISTENING, {"on": False, "turn_id": turn.turn_id})
             self._resolve_dictation("")
             return
         await self._deliver(turn, final, now)
+
+    async def _acknowledge(self) -> None:
+        """The wake phrase alone: answer, then wait for the command."""
+        await self.speak("Yes?")
+        self._follow_up_until = self.clock.now_ms() + 1000.0 * self.cfg.follow_up_s
 
     async def _deliver(self, turn: ListenTurn, final: Transcript, now: float) -> None:
         eos = (

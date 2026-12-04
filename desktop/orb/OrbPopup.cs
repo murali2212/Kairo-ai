@@ -1193,6 +1193,7 @@ namespace OrbPopup
         readonly SpeechSynthesizer synth = new SpeechSynthesizer();
         readonly System.Windows.Forms.Timer keepOpen = new System.Windows.Forms.Timer();
         DateTime awaitingUntil = DateTime.MinValue;
+        DateTime ignoreUntil = DateTime.MinValue;
         volatile bool busy;
 
         public OrbApp(Settings settings, string settingsPath, EventWaitHandle[] signals, bool background)
@@ -1332,7 +1333,9 @@ namespace OrbPopup
 
         void OnDictated(string text)
         {
-            if (link == null || busy || DateTime.UtcNow > awaitingUntil) return;
+            if (link == null || busy || DateTime.UtcNow > awaitingUntil || DateTime.UtcNow < ignoreUntil) return;
+            string said = text.Trim().TrimEnd('.', '!', '?').ToLowerInvariant();
+            if (said == "bye" || said == "goodbye" || said == "that's all" || said == "thank you") { awaitingUntil = DateTime.MinValue; return; }
             awaitingUntil = DateTime.MinValue;
             Send(text);
         }
@@ -1352,7 +1355,14 @@ namespace OrbPopup
                     window.Post(delegate { Warn("Kairo isn't answering. Is it running? " + why); });
                 }
                 try { if (settings.SpeakReplies && reply.Length > 0) Speak(reply); }
-                finally { busy = false; }
+                finally
+                {
+                    // Follow-up: keep listening after a reply so the next turn needs no wake phrase.
+                    // The short pause stops the tail of the spoken reply being heard as a command.
+                    ignoreUntil = DateTime.UtcNow.AddSeconds(0.7);
+                    awaitingUntil = DateTime.UtcNow.AddSeconds(settings.CommandWait);
+                    busy = false;
+                }
             });
         }
 

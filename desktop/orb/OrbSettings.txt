@@ -10,7 +10,7 @@ hide_after = 8
 
 # Wake phrases, separated by commas. Use the name of your assistant, for example: hey nova, hello nova
 # Longer phrases work better than short ones. Set voice_wakeup to off to use only the shortcut.
-voice_wakeup = on
+voice_wakeup = off
 wake_phrases = hey kairo, hello kairo, okay kairo
 
 # How sure Windows must be that it heard a wake phrase (0.1 to 0.99).
@@ -27,4 +27,4 @@ motion = 1
 kairo_link = on
 kairo_url = http://127.0.0.1:47821
 speak_replies = on
-command_wait = 6
+command_wait = 10

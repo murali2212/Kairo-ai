@@ -60,6 +60,11 @@ from kairo.assistant.tools import ToolRegistry
 
 logger = logging.getLogger(__name__)
 
+# Speech services are not chat models, so the model hub does not know them.
+VOICE_KEY_PROVIDERS = ("elevenlabs",)
+# The two voices offered in the UI -> voice engine profile names.
+VOICE_CHOICES = {"local": "local-cpu", "elevenlabs": "cloud-fast"}
+
 PROVIDER_PACKAGES = ("reflex", "hands", "models", "eyes", "extend", "skillpack")
 
 
@@ -161,6 +166,22 @@ def load_optional(package: str, factory: str, pool: Mapping[str, Any]) -> Any | 
         return None
 
 
+def _voice_settings() -> dict[str, Any]:
+    """The ``[voice]`` table of the Kairo config file ({} if absent or unreadable)."""
+    try:
+        import tomllib
+
+        from kairo.core.paths import get_config_path
+
+        path = get_config_path()
+        if not path.exists():
+            return {}
+        return dict(tomllib.loads(path.read_text("utf-8")).get("voice", {}))
+    except Exception as exc:
+        logger.warning("could not read [voice] settings: %s", exc)
+        return {}
+
+
 @dataclass(slots=True)
 class SubsystemStatus:
     status: str  # real | injected | fallback | disabled
@@ -258,6 +279,7 @@ class Kairo:
         self._stop_event = asyncio.Event()
         if self.config.voice:
             try:
+                self._restore_voice_choice()
                 await self.voice.start(self.turns.on_transcript)
             except Exception as exc:
                 logger.warning("voice failed to start (%s); text only", exc)
@@ -423,6 +445,12 @@ class Kairo:
 
     async def set_key(self, provider: str, key: str) -> None:
         """Forward to the models key vault. The key is never logged or returned."""
+        if provider.strip().lower() in VOICE_KEY_PROVIDERS:
+            vault = getattr(self.hub, "vault", None)
+            if vault is None:
+                raise KeyStoreUnavailable("no key vault is installed")
+            vault.set(provider.strip().lower(), key.strip())
+            return
         hook = getattr(self.hub, "set_key", None)
         if not callable(hook):
             try:
@@ -434,6 +462,47 @@ class Kairo:
         out = hook(provider, key)
         if inspect.isawaitable(out):
             await out
+
+    # ------------------------------------------------------------ voice
+    def voice_status(self) -> dict[str, Any]:
+        profiles = getattr(self.voice, "profiles", None)
+        if profiles is None:
+            return {"current": "", "has_key": False}
+        current = profiles.current.name
+        ready = profiles.availability().get(VOICE_CHOICES["elevenlabs"], (False, ""))
+        return {
+            "current": next((k for k, v in VOICE_CHOICES.items() if v == current), ""),
+            "has_key": bool(ready[0]),
+        }
+
+    async def use_voice(self, choice: str) -> dict[str, Any]:
+        use = getattr(self.voice, "use_profile", None)
+        if choice not in VOICE_CHOICES or not callable(use):
+            return {"ok": False, "message": "Kairo's voice engine is not running."}
+        ok, why = await use(VOICE_CHOICES[choice])
+        if not ok:
+            return {"ok": False, "message": f"Could not switch voice: {why}"}
+        try:
+            self._voice_choice_path().write_text(choice, encoding="utf-8")
+        except OSError as exc:
+            logger.warning("could not remember the voice choice: %s", exc)
+        label = "ElevenLabs" if choice == "elevenlabs" else "local"
+        return {"ok": True, "message": f"Now speaking with the {label} voice."}
+
+    def _voice_choice_path(self) -> Path:
+        return self.config.resolved_config_dir() / "voice_choice"
+
+    def _restore_voice_choice(self) -> None:
+        profiles = getattr(self.voice, "profiles", None)
+        if profiles is None:
+            return
+        try:
+            choice = self._voice_choice_path().read_text("utf-8").strip()
+        except OSError:
+            return
+        name = VOICE_CHOICES.get(choice)
+        if name and profiles.availability().get(name, (False, ""))[0]:
+            profiles.switch(name, "remembered choice")
 
     # ------------------------------------------------------------ health
     def health(self) -> dict[str, Any]:
@@ -550,7 +619,8 @@ def build_kairo(
         },
     )
     if fake or cfg.voice_engine:
-        v = pick("voice", voice, "voice", "build_voice", TextVoice())
+        settings = None if fake else {"config": _voice_settings()}
+        v = pick("voice", voice, "voice", "build_voice", TextVoice(), settings)
     elif voice is not None:
         v = pick("voice", voice, "voice", "build_voice", TextVoice())
     else:

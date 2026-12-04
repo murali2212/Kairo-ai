@@ -28,6 +28,7 @@ class TurnConfig:
     long_silence_ms: float = 1500.0  # transcript ends with filler/conjunction
     incomplete_timeout_ms: float = 1800.0  # model says "not done" but silence lasts
     no_speech_timeout_ms: float = 6000.0  # after wake, give up if nobody talks
+    final_timeout_ms: float = 3000.0  # wait for the transcript; raise for CPU STT
 
 
 @dataclass(slots=True)
@@ -40,6 +41,9 @@ class VoiceConfig:
     wake_model: str = ""  # openWakeWord ONNX for the custom phrase
     wake_threshold: float = 0.5
     follow_up_s: float = 8.0
+    # Without a wake model: transcribe speech locally and act only on what starts
+    # with the wake phrase (use a local STT, or every sound goes to the provider).
+    require_wake_text: bool = False
     vad: str = "auto"  # silero | energy | auto
     silero_model: str = ""
     vad_threshold: float = 0.5

@@ -125,6 +125,22 @@ class ModelsProvider:
         )
 
     async def _request_key(self, text: str) -> ActionResult:
+        if "".join(normalize(text).split()).startswith(("elevenlabs", "11labs")):
+            await self._publish(Topic.OPEN_DASHBOARD.value, {})
+            await self._publish(
+                KEY_REQUEST_TOPIC,
+                {
+                    "id": new_id("keyreq_"),
+                    "provider": "elevenlabs",
+                    "label": "ElevenLabs",
+                    "replace": self.hub.vault.has("elevenlabs"),
+                },
+            )
+            return ActionResult(
+                True,
+                "I've opened a secure box on the dashboard for your ElevenLabs key.",
+                output={"provider": "elevenlabs"},
+            )
         provider = provider_from_text(text)
         if provider is None:
             return ActionResult(

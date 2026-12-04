@@ -13,7 +13,8 @@ header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:
 .dot{width:9px;height:9px;border-radius:50%;background:var(--bad);flex:none}
 .dot.on{background:var(--ok)}
 header strong{font-size:16px}
-#model{margin-left:auto;max-width:62%;font:13px "Segoe UI",system-ui,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+#voice{margin-left:auto}
+#voice,#model{max-width:45%;font:13px "Segoe UI",system-ui,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
 #feed{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
 .msg{max-width:86%;padding:8px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .you{align-self:flex-end;background:var(--you);border-bottom-right-radius:4px}
@@ -37,6 +38,7 @@ form#ask input{flex:1}
 <header>
   <span class="dot" id="conn" title="Connection to Kairo"></span>
   <strong>Kairo</strong>
+  <select id="voice" title="Which voice Kairo speaks with"><option value="local">Voice: Local</option><option value="elevenlabs">Voice: ElevenLabs</option></select>
   <select id="model" title="Which AI model Kairo uses"><option value="">Model…</option></select>
   <button id="panic" class="danger" title="Stop everything now (also: say panic, or press Ctrl+Alt+End)">Stop all</button>
   <button id="resume" title="Let Kairo work again after a stop">Resume</button>
@@ -94,6 +96,23 @@ form#ask input{flex:1}
       .catch((err) => bubble("note bad", err.message));
   });
 
+  // ---- voice switch: local (offline) or ElevenLabs (cloud)
+  function loadVoice() { call("voice.get").then((v) => { if (v.current) $("voice").value = v.current; }).catch(() => {}); }
+  function useVoice(target) {
+    bubble("note", "Switching voice…");
+    call("voice.use", { target })
+      .then((r) => { bubble(r.ok ? "note" : "note bad", r.message); loadVoice(); })
+      .catch((err) => { bubble("note bad", err.message); loadVoice(); });
+  }
+  $("voice").addEventListener("change", (e) => {
+    const target = e.target.value;
+    if (target !== "elevenlabs") return useVoice(target);
+    call("voice.get").then((v) => {
+      if (v.has_key) return useVoice(target);
+      loadVoice(); keyCard({ provider: "elevenlabs", label: "Paste your ElevenLabs API key" });
+    }).catch((err) => bubble("note bad", err.message));
+  });
+
   // ---- approvals and keys appear inline as cards
   function confirmCard(p) {
     const c = document.createElement("div"); c.className = "card";
@@ -117,7 +136,7 @@ form#ask input{flex:1}
     c.addEventListener("submit", (e) => {
       e.preventDefault(); const key = input.value.trim(); input.value = ""; if (!key) return;
       call("keys.set", { provider: p.provider, key })
-        .then(() => { c.replaceChildren(Object.assign(document.createElement("p"), { textContent: "Saved your " + p.provider + " key." })); loadModels(); })
+        .then(() => { c.replaceChildren(Object.assign(document.createElement("p"), { textContent: "Saved your " + p.provider + " key." })); loadModels(); if (p.provider === "elevenlabs") useVoice("elevenlabs"); })
         .catch((err) => bubble("note bad", "Key not saved: " + err.message));
     });
     $("feed").appendChild(c); input.focus();
@@ -130,6 +149,7 @@ form#ask input{flex:1}
     "guardian.blocked": (p) => bubble("note bad", "Blocked: " + (p.reason || p.tool)),
     "guardian.panic": () => bubble("note bad", "Stopped. Say or type \"resume\" to continue."),
     "models.changed": () => loadModels(),
+    "voice.profile_changed": (p) => { if (p.reason !== "manual") bubble("note", "Voice changed: " + p.reason); loadVoice(); },
     "ui.key_request": keyCard,
   };
   function connect() {
@@ -138,7 +158,7 @@ form#ask input{flex:1}
     ws.onopen = () => ws.send(JSON.stringify({ type: "hello", token, client: "dashboard", version: 1 }));
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data);
-      if (m.type === "welcome") { delay = 500; $("conn").classList.add("on"); loadModels(); }
+      if (m.type === "welcome") { delay = 500; $("conn").classList.add("on"); loadModels(); loadVoice(); }
       else if (m.type === "event") { const h = handlers[m.topic]; if (h) h(m.payload || {}); }
       else if (m.type === "result" || m.type === "error") {
         const p = pending.get(m.id); if (!p) return; pending.delete(m.id);

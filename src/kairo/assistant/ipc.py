@@ -182,6 +182,8 @@ class IPCServer:
             "keys.set": self._m_keys_set,
             "models.list": self._m_models_list,
             "models.switch": self._m_models_switch,
+            "voice.get": self._m_voice_get,
+            "voice.use": self._m_voice_use,
         }
 
     # ------------------------------------------------------------ lifecycle
@@ -419,6 +421,13 @@ class IPCServer:
                 "models.switch", {"target": target, "role": role}
             )
         return {"ok": bool(getattr(res, "ok", False)), "message": res.message}
+
+    async def _m_voice_get(self, params: Mapping[str, Any], client: str) -> Any:
+        return self.backend.voice_status()  # type: ignore[attr-defined]
+
+    async def _m_voice_use(self, params: Mapping[str, Any], client: str) -> Any:
+        target = _str(params, "target")
+        return await self.backend.use_voice(target)  # type: ignore[attr-defined]
 
     async def _m_open_dashboard(self, params: Mapping[str, Any], client: str) -> Any:
         self.backend.open_dashboard()

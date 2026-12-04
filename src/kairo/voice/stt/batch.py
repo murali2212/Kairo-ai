@@ -4,6 +4,7 @@ turn-level STT: buffer the turn, transcribe once in a worker thread."""
 from __future__ import annotations
 
 import asyncio
+import threading
 from typing import Any, Sequence
 
 import numpy as np
@@ -36,6 +37,12 @@ class SpeechBackendSTT:
             hotwords if getattr(backend, "supports_hotwords", False) else None
         )
         self._clock = clock or RealClock()
+
+    def prewarm(self) -> None:
+        """Load the model in the background so the first turn is not kept waiting."""
+        load = getattr(self.backend, "_ensure_model", None)
+        if callable(load):
+            threading.Thread(target=load, daemon=True).start()
 
     async def transcribe(self, audio: np.ndarray) -> tuple[str, Sequence[Word]]:
         if len(audio) == 0:
