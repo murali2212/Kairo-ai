@@ -98,7 +98,14 @@ def chat_html() -> bytes:
     return resources.files("kairo.assistant").joinpath("static/chat.html").read_bytes()
 
 
-async def handle(request: Any, *, port: int, token: str, ask: AskFn) -> Any | None:
+async def handle(
+    request: Any,
+    *,
+    port: int,
+    token: str,
+    ask: AskFn,
+    panic: Callable[[], Awaitable[None]] | None = None,
+) -> Any | None:
     """Answer a non-WebSocket request, or return None to let ``/ws`` through."""
     parts = urlsplit(request.path)
     path = parts.path
@@ -120,6 +127,13 @@ async def handle(request: Any, *, port: int, token: str, ask: AskFn) -> Any | No
         )
     if path == "/orb/health":
         return _text(200, "ok\n")
+    if path == "/orb/panic":
+        if not token_matches(given, token):
+            return _text(401, "Missing or wrong Kairo token\n")
+        if panic is None:
+            return _text(503, "Panic is not available\n")
+        await panic()
+        return _text(200, "Stopped. Say resume when you want me back.")
     if path == "/orb/ask":
         if not token_matches(given, token):
             return _text(401, "Missing or wrong Kairo token\n")

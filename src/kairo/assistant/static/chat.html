@@ -24,6 +24,8 @@ header strong{font-size:16px}
 .card p{margin:0 0 8px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:6px 14px;cursor:pointer}
+button.danger{border-color:var(--bad);color:var(--bad)}
+header button{padding:4px 10px;font-size:13px}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 input{font:16px/1.4 "Segoe UI",system-ui,sans-serif;background:#0f0d18;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 form#ask{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
@@ -36,6 +38,8 @@ form#ask input{flex:1}
   <span class="dot" id="conn" title="Connection to Kairo"></span>
   <strong>Kairo</strong>
   <select id="model" title="Which AI model Kairo uses"><option value="">Model…</option></select>
+  <button id="panic" class="danger" title="Stop everything now (also: say panic, or press Ctrl+Alt+End)">Stop all</button>
+  <button id="resume" title="Let Kairo work again after a stop">Resume</button>
 </header>
 <div id="feed"><p class="note" id="hello">Message Kairo, or say "Hey Kairo". You can also say "switch to Claude" or "use local models".</p></div>
 <form id="ask"><input id="text" autocomplete="off" placeholder="Message Kairo" maxlength="2000"><button class="primary">Send</button></form>
@@ -155,6 +159,8 @@ form#ask input{flex:1}
     if (!typing) { typing = document.createElement("div"); typing.className = "typing"; typing.textContent = "Kairo is thinking…"; $("feed").appendChild(typing); }
     call("assistant.send_text", { text }).catch((err) => bubble("note bad", err.message));
   });
+  $("panic").onclick = () => call("assistant.panic").catch((err) => bubble("note bad", err.message));
+  $("resume").onclick = () => call("assistant.resume").then(() => bubble("note", "Resumed.")).catch((err) => bubble("note bad", err.message));
   $("text").focus();
   connect();
 }

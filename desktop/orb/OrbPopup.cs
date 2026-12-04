@@ -862,6 +862,7 @@ namespace OrbPopup
     public sealed class OrbWindow : Form
     {
         const int HotkeyId = 1;
+        const int PanicHotkeyId = 2;
 
         [StructLayout(LayoutKind.Sequential)] struct PointI { public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] struct RectI { public int Left, Top, Right, Bottom; }
@@ -902,6 +903,8 @@ namespace OrbPopup
         bool open, calm;
 
         public readonly bool HotkeyReady;
+        public readonly bool PanicReady;
+        public event Action PanicRequested;
         public event Action<string> Problem;
 
         public OrbWindow(Settings settings)
@@ -939,6 +942,7 @@ namespace OrbPopup
             oldBitmap = SelectObject(dc, bitmap);
 
             HotkeyReady = RegisterHotKey(handle, HotkeyId, 0x4000 | 0x1 | 0x2, (uint)Keys.O); // Ctrl+Alt+O
+            PanicReady = RegisterHotKey(handle, PanicHotkeyId, 0x4000 | 0x1 | 0x2, (uint)Keys.End); // Ctrl+Alt+End: stop everything
             timer.Interval = 15;
             timer.Tick += delegate { Frame(); };
         }
@@ -1085,6 +1089,7 @@ namespace OrbPopup
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == 0x312 && m.WParam.ToInt32() == HotkeyId) { Toggle(); return; }
+            if (m.Msg == 0x312 && m.WParam.ToInt32() == PanicHotkeyId) { Action panic = PanicRequested; if (panic != null) panic(); return; }
             if (m.Msg == 0x21) { m.Result = new IntPtr(3); return; } // a click does not take focus from your app
             base.WndProc(ref m);
         }
@@ -1095,7 +1100,7 @@ namespace OrbPopup
             {
                 timer.Dispose();
                 if (microphone != null) microphone.Stop();
-                if (IsHandleCreated) UnregisterHotKey(Handle, HotkeyId);
+                if (IsHandleCreated) { UnregisterHotKey(Handle, HotkeyId); UnregisterHotKey(Handle, PanicHotkeyId); }
                 if (renderer != null) renderer.Dispose();
             }
             if (dc != IntPtr.Zero)
@@ -1148,6 +1153,17 @@ namespace OrbPopup
         }
 
         // Opens Kairo's chat box as a small app window (Edge app mode), or a browser tab.
+        // Stops everything Kairo is doing and halts it until you say "resume".
+        public string Panic()
+        {
+            using (var web = new WebClient())
+            {
+                web.Encoding = Encoding.UTF8;
+                web.Headers["X-Kairo-Token"] = Token();
+                return web.DownloadString(Url + "/orb/panic");
+            }
+        }
+
         public void OpenChat()
         {
             // The token travels in the #fragment, which browsers never send to a server.
@@ -1188,6 +1204,7 @@ namespace OrbPopup
             {
                 link = new KairoLink(settings);
                 window.DashboardRequested += OpenChat;
+                window.PanicRequested += StopEverything;
             }
             try { synth.SetOutputToDefaultAudioDevice(); } catch (Exception e) { Warn(e.Message); }
             keepOpen.Interval = 2000; // stay visible while Kairo is thinking or talking
@@ -1216,6 +1233,7 @@ namespace OrbPopup
             retry.Tick += delegate { retry.Stop(); if (wakeItem.Checked) StartWake(); };
             SetWake(settings.VoiceWake);
             if (!window.HotkeyReady) Warn("Another app is already using Ctrl+Alt+O, so the shortcut is off.");
+            if (!window.PanicReady) Warn("Another app is already using Ctrl+Alt+End, so the panic shortcut is off. You can still say 'panic'.");
 
             var thread = new Thread(delegate()
             {
@@ -1282,6 +1300,18 @@ namespace OrbPopup
         }
 
         void Warn(string message) { tray.ShowBalloonTip(8000, "Orb Popup", message, ToolTipIcon.Warning); }
+
+        // Ctrl+Alt+End: cut the voice at once, then tell Kairo to stop and halt everything.
+        void StopEverything()
+        {
+            try { synth.SpeakAsyncCancelAll(); } catch { }
+            if (link == null) return;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try { link.Panic(); window.Post(delegate { Warn("Kairo stopped. Say 'resume' when you want it back."); }); }
+                catch (Exception e) { window.Post(delegate { Warn("Couldn't reach Kairo to stop it: " + e.Message); }); }
+            });
+        }
 
         void OpenChat()
         {

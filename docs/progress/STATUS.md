@@ -16,6 +16,7 @@ Design: `docs/KAIRO_SPEC.md`. Try it on Windows: `docs/QUICKSTART-WINDOWS.md`.
 | Extend | `kairo.extend` | inspect/install/list/remove a GitHub repo as tools, skills or MCP server; secrets scrubbed from its servers |
 | Desktop orb + chat box | `desktop/orb`, `assistant/web.py`, `static/chat.html` | Murali's orb, "hey kairo", double-click opens a chat box with a model picker |
 | Safety hardening | `kairo.security.confirm` | inherited `kairo ask` / server agents no longer auto-approve confirmations |
+| Panic stop | `brain.py`, `web.py`, `OrbPopup.cs`, `chat.html` | three triggers: say "panic"/"emergency stop", Ctrl+Alt+End (orb hotkey), Stop all button in the chat box; halts everything until "resume"; cannot be overridden by a taught shortcut or swallowed by a pending confirmation |
 | Skills | `skills/`, `kairo.skillpack` | 22 first-party skills (video editing, captions, social media, content, thumbnails, research, resource gathering with license checks, screen teaching, power-user, documents, repo install and more) with real FFmpeg/image/download tests; `skills.list`/`skills.use`; the brain injects the top matches. FFmpeg must be installed on the PC |
 | On-screen drawing | `desktop/overlay`, `kairo.eyes` | transparent click-through overlay on every monitor (arrows, circles, highlights, steps, charts, diagrams); Kairo starts it. Compiled and self-tested (pixel checks) on windows-latest; Python drawing toolkit + `overlay.draw`/`clear`, `screen.capture`/`ocr` tools |
 
@@ -34,7 +35,7 @@ Design: `docs/KAIRO_SPEC.md`. Try it on Windows: `docs/QUICKSTART-WINDOWS.md`.
 | Red-team pass | `tests/redteam/` | independent attack pass: 14 findings fixed with regression tests (Kairo's own state files, keystroke route into a terminal, move/copy write checks, runnable extensions, taint gaps, secrets in history/tool results, taught shortcuts overriding stop/undo, undo skipping Guardian, long-command prompts, MCP env, local web edge cases). Everyday actions still run instantly |
 
 ## Tests
-Full suite 13,368 passed / 0 failed (Linux). Windows CI (`Kairo on Windows`): runs the assistant layer on a real
+Full suite 13,382 passed / 0 failed (Linux). Windows CI (`Kairo on Windows`): runs the assistant layer on a real
 Windows desktop; the last known failure (a stale test path) is fixed.
 
 ## Working agreement (token budget)

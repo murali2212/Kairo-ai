@@ -57,6 +57,11 @@ logger = logging.getLogger(__name__)
 _KEY_INTENTS = frozenset({"keys.request", "keys.leak_guard"})
 """Reflex intents raised when an utterance contained something key-like."""
 
+_PANIC_WORDS = re.compile(
+    r"^\s*(?:kairo[, ]*)?(panic|emergency stop|stop everything|stop all|"
+    r"kill switch|freeze|halt)[.!]*\s*$",
+    re.IGNORECASE,
+)
 _STOP_WORDS = re.compile(
     r"^\s*(?:kairo[, ]*)?(stop|stop it|cancel|cancel that|wait|never ?mind|"
     r"be quiet|quiet|shut up|that's enough)[.!]*\s*$",
@@ -171,6 +176,13 @@ class TurnManager:
         text = text.strip()
         if not text:
             return TurnOutcome(turn_id, "control")
+        if _PANIC_WORDS.match(text):
+            # Checked before everything else: no taught shortcut and no pending
+            # confirmation can swallow it.
+            await self.panic()
+            reply = "Stopped everything. Say resume when you want me back."
+            await self._answer(turn_id, reply)
+            return TurnOutcome(turn_id, "control", reply)
         if self.broker.pending is not None:
             return await self._confirm_reply(text, origin, speaker_verified, turn_id)
         if self._halted():

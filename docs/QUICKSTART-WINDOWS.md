@@ -36,7 +36,8 @@ The first run builds the orb and the screen overlay with the compiler that ships
   on screen. "Clear the screen" removes them.
 - "Install github.com/<owner>/<repo> and use it": Kairo inspects the repo first, tells you what it
   is and any risks, and installs only after you approve.
-- **Stop**: say or type "stop". Say or type "resume" after a full stop.
+- **Stop**: say or type "stop" to cancel the current thing. **Panic stop** halts everything: say "panic", press
+  **Ctrl+Alt+End**, or click **Stop all** in the chat box. Say "resume" (or click Resume) to continue.
 
 ## Settings
 `desktop\orb\OrbSettings.txt`: wake phrases, sensitivity, `speak_replies`, `command_wait`.

@@ -225,7 +225,11 @@ class IPCServer:
         # /ws continues to the WebSocket handshake; other paths are plain HTTP
         # (the desktop orb's /orb/ask and the /dashboard page).
         return await web.handle(
-            request, port=self.port, token=self.token or "", ask=self._ask_voice
+            request,
+            port=self.port,
+            token=self.token or "",
+            ask=self._ask_voice,
+            panic=self.backend.panic,
         )
 
     async def _ask_voice(self, text: str) -> str:
