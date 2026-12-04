@@ -29,11 +29,6 @@ PHRASES: dict[str, tuple[str, ...]] = {
         "What's the plan?",
         "Hit me.",
         "Yes, I can hear you.",
-        "At your service, boss.",
-        "How may I help, boss?",
-        "Online and listening.",
-        "For you, boss, anytime.",
-        "Standing by.",
     ),
     "screen": (
         "Let me see.",
@@ -45,9 +40,6 @@ PHRASES: dict[str, tuple[str, ...]] = {
         "Okay, what have we got here.",
         "Having a look now.",
         "Let me check what's open.",
-        "Scanning your screen now.",
-        "Visual analysis under way.",
-        "Allow me to take a look, boss.",
     ),
     "search": (
         "Let me check.",
@@ -59,9 +51,6 @@ PHRASES: dict[str, tuple[str, ...]] = {
         "Let me hunt that down.",
         "Checking that for you.",
         "One sec, I'll search.",
-        "Running a search now.",
-        "Pulling up what I can find.",
-        "Allow me to look into it.",
     ),
     "action": (
         "On it.",
@@ -81,12 +70,6 @@ PHRASES: dict[str, tuple[str, ...]] = {
         "Okay, starting now.",
         "Fine by me, one sec.",
         "Let's get that going.",
-        "Right away, boss.",
-        "As you wish.",
-        "Very good, boss.",
-        "Consider it in hand.",
-        "Initiating now.",
-        "Certainly, boss.",
     ),
     "think": (
         "Hmm, let me think.",
@@ -102,10 +85,6 @@ PHRASES: dict[str, tuple[str, ...]] = {
         "Ah, okay, one sec.",
         "So, let me see.",
         "Interesting, hold on.",
-        "Processing, one moment.",
-        "Running the numbers.",
-        "Allow me a moment, boss.",
-        "Analysing that now.",
     ),
     "long_task": (
         "On it. I'll tell you when it's ready.",
@@ -116,8 +95,6 @@ PHRASES: dict[str, tuple[str, ...]] = {
         "Leave it with me, I'll report back.",
         "I'll get started and let you know.",
         "Okay, carry on, I'll tell you when I'm done.",
-        "I'll handle it in the background, boss.",
-        "This may take a while. I'll keep you posted.",
     ),
 }
 
